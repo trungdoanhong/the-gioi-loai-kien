@@ -28,7 +28,7 @@ const LOOK = {
 export function makeWeather({ scene, W, colony, renderer, cam, low }) {
   const root = new THREE.Group(); root.visible = false; scene.add(root);
   const u = { t: { value: 0 }, asp: { value: 1 }, rain: { value: 0 }, run: { value: 0 }, gust: { value: 0 }, cold: { value: 0 }, veil: { value: 0 }, haze: { value: 0 }, level: { value: -.6 }, head: { value: -1 }, tail: { value: -1 }, bow: { value: 0 }, };
-  const cur = structuredClone(LOOK.calm), X = { id: null, step: null, t: 0, ready: false }; let nestK = 0, soaked = 0, cut = 9, after = null;
+  const cur = structuredClone(LOOK.calm), X = { root, id: null, step: null, t: 0, ready: false }; let nestK = 0, soaked = 0, cut = 9, after = null;
   const shader = (o, uni, vs, fs) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, ...o, uniforms: uni, vertexShader: vs, fragmentShader: fs });
   const put = (g, m, order = 0) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; root.add(o); return o; };
   const many = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; root.add(o); return o; };
@@ -178,7 +178,7 @@ export function makeWeather({ scene, W, colony, renderer, cam, low }) {
     uB.back.value.set(...cur.back); uB.glow.value = cur.glow[0]; uA.high.value.set(...cur.high); uA.low.value.set(...cur.low); uA.low.value.w *= 1 - .6 * nestK;
   }
   /** Dựng sẵn các chất liệu rồi mới hiện, để không khựng. */
-  X.warm = () => { if (X.ready) return; X.ready = 'wait'; const go = () => { X.ready = true; }; (renderer.compileAsync ? renderer.compileAsync(scene, cam) : Promise.resolve()).then(go, go); setTimeout(go, 4000); };
+  X.warm = () => { if (X.ready) return; X.ready = 'wait'; const go = () => { X.ready = true; }; (renderer.compileAsync ? renderer.compileAsync(scene, cam) : Promise.resolve()).then(go, go); setTimeout(go, 15000); };
   /** Đổi trời, id rỗng là trời thường. */
   X.set = id => { after = null; if (id) X.warm(); X.id = id || null; heroOff(); for (const a of colony.ants) a.wetted = false; if (id !== 'w_rain' && id !== 'w_after') soaked = 0; if (id === 'w_after') { soaked = Math.max(soaked, 7); u.level.value = Math.max(u.level.value, -.22); } if (id === 'w_rain') { u.head.value = u.tail.value = -1; u.level.value = -.45; }
     flock.forEach((f, i) => { f.st = 'wait'; f.w = i < 3 ? 0 : i * .8 - 2; f.air = i < 3; }); };

@@ -46,6 +46,8 @@ function pack(t) {
   const p = new THREE.DataTexture(mips[0].data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType); p.mipmaps = mips; p.generateMipmaps = false; p.wrapS = p.wrapT = THREE.MirroredRepeatWrapping; p.minFilter = THREE.LinearMipmapLinearFilter; p.magFilter = THREE.LinearFilter; p.anisotropy = aniso; p.needsUpdate = true;
   p.k = new THREE.Vector2(lmax, gmax * 255 / 127); p.ax = new THREE.Vector3(ax[0], ax[1], ax[2]).multiplyScalar(255 / 127); all.push(p); return t.pack = p;
 }
+/** Tính trước chi tiết của một ảnh lớn. Lúc mở app gọi lần lượt từng ảnh, để không dồn hết vào một nhịp. */
+export const prepack = n => void pack(tex(n));
 /** Phủ ảnh theo ba hướng lên chất liệu. tint: giữ màu của đỉnh, chỉ lấy chi tiết của ảnh. */
 export function tri(mat, t, scale = 1, bump = .03, tint = false) {
   const p = tint || bump > 0 ? pack(t) : null; mat.defines = { ...mat.defines };

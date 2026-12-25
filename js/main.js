@@ -5,7 +5,7 @@ import { buildWorld, studioEnv, gardenBackdrop, ROOMS, ground, DOOR, WALL, TANK,
 import { WORDS } from './rimes.js';
 import { Colony } from './sim.js';
 import { makeFood, FACTOR, PHYS, freeFood } from './foods.js';
-import { ready, tex, tri, setDetail } from './tex.js';
+import { ready, tex, tri, setDetail, prepack } from './tex.js';
 import { FOODS, FOOD_GROUPS, INFO, LETTERS_VI, LETTERS_EN, BLEND_EN, STORIES } from './data.js';
 import { SPECIES, speciesOf, makeSpecies } from './species.js';
 import { FOES, foeOf, makeFoe, showcase } from './foes.js';
@@ -16,7 +16,14 @@ import { makeNote, makeTale, makeFlags, SKIES } from './tale.js';
 import { makeWeather, makeForecast } from './weather.js';
 import * as store from './store.js';
 
-await ready;
+// ---------- Lúc mở app ----------
+// Giọng đọc tải song song với việc dựng cảnh. Thanh chờ hiện việc nào còn dở.
+const boot = { voice: 0, build: 0, ok: true };
+function bar() { const l = $('#load'), v = boot.ok && boot.voice < 1, t = v ? 'Đang tải giọng đọc' : 'Đang dựng khu vườn'; if (l.textContent !== t) l.textContent = t; l.style.setProperty('--p', Math.round((v ? boot.voice : boot.build) * 100) + '%'); }
+const voices = A.loadVoices(p => { boot.voice = p; bar(); }).then(() => { boot.voice = 1; bar(); }, () => { boot.ok = false; bar(); });
+/** Nhường trình duyệt một nhịp giữa hai bước, để trang không bị đứng. */
+const nap = ms => new Promise(r => { if (ms) { setTimeout(r, ms); return; } const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+await ready; await nap();
 const saved = store.load();
 const state = { lang: saved.lang || 'both', sound: saved.sound !== false, seen: saved.seen || {}, seeds: saved.seeds || 0, colony: saved.colony || {}, savedAt: saved.savedAt || 0 };
 A.sound.on = state.sound;
@@ -49,12 +56,12 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
   if (gfx.q === undefined && !gfx.m && /swiftshader|llvmpipe|software|basic render|warp/i.test(name)) q = 4;
 }
 setDetail(QUAL[q].aniso, QUAL[q].bump);
-const env = studioEnv(renderer);
+const env = studioEnv(renderer); await nap(); for (const n of ['top', 'wall', 'wood']) { prepack(n); await nap(); }
 const world = new THREE.Scene(); world.background = gardenBackdrop(); world.environment = env; world.environmentIntensity = .55; world.backgroundIntensity = 1;
-const W = buildWorld(world);
+const W = buildWorld(world); await nap();
 const cam = new THREE.PerspectiveCamera(34, 1, .5, 400);
-const colony = new Colony(world, W, state.colony, onAnt);
-const stage = new Stage(env);
+const colony = new Colony(world, W, state.colony, onAnt); await nap();
+const stage = new Stage(env); await nap();
 
 // ---------- Kiến phóng to ----------
 const lab = new THREE.Scene(); lab.background = gardenBackdrop(); lab.environment = env; lab.environmentIntensity = .5;
@@ -66,6 +73,8 @@ const labBrood = {}; for (const [k, g] of [['k_egg', eggGeo(40)], ['k_larva', la
 const labCam = new THREE.PerspectiveCamera(30, 1, .05, 60); let labKind = 'k_worker', labYaw = .5, labPitch = .34, labZoom = 1, labWalk = false, labSpin = true;
 const PARTS = { k_worker: { b_head: [.27, .33, 0], b_antenna: [.62, .27, .2], b_eye: [.335, .24, .1], b_jaw: [.47, .17, 0], b_thorax: [.05, .27, 0], b_waist: [-.18, .22, 0], b_belly: [-.48, .36, 0], b_leg: [.04, .20, .32] }, k_soldier: { b_head: [.3, .44, 0], b_antenna: [.8, .3, .24], b_eye: [.43, .3, .16], b_jaw: [.62, .16, 0], b_thorax: [.05, .28, 0], b_waist: [-.18, .22, 0], b_belly: [-.48, .37, 0], b_leg: [.04, .20, .32] }, k_queen: { b_head: [.40, .38, 0], b_antenna: [.75, .32, .2], b_eye: [.44, .28, .12], b_jaw: [.6, .18, 0], b_thorax: [.05, .43, 0], b_waist: [-.26, .30, 0], b_belly: [-.85, .56, 0], b_leg: [.05, .25, .42] } };
 const LABSCALE = { k_worker: 1.55, k_soldier: .98, k_queen: .54 };
+
+await nap();
 
 // ---------- Trạng thái màn hình ----------
 let mode = 'feed', view = 'world', W0 = 1, H0 = 1, follow = null, picked = 'honey', size = 1, started = false;
@@ -81,18 +90,33 @@ function setQ(n, keep) {
   q = Math.max(0, Math.min(4, n)); lights(); setDetail(QUAL[q].aniso, QUAL[q].bump); renderer.setPixelRatio(px()); renderer.setSize(W0, H0, false);
   if (keep) { if ((gfx.m || 'auto') === 'auto') gfx.q = q; try { localStorage.setItem(GKEY, JSON.stringify(gfx)); } catch { /* máy chặn lưu */ } }
 }
+/** Dựng chất liệu của một cảnh. Đồ của màn Thời tiết để riêng, bé vào màn đó mới dựng. */
+const scenes = { world: () => [world, cam], lab: () => [lab, labCam], stage: () => [stage.scene, stage.cam] };
+function compile(k) { const [s, c] = scenes[k](), out = k === 'world' && !wx.ready; if (out) s.remove(wx.root); renderer.compile(s, c); if (out) s.add(wx.root); }
+/** Chờ các luồng phụ của trình duyệt dựng xong mọi chất liệu rồi mới vẽ. Nếu vẽ ngay thì chúng phải dựng lần lượt từng cái: máy chậm sẽ đứng hình, có khi đứng cả các trang khác. */
+async function warm(tell) {
+  const P = renderer.info.programs, t0 = performance.now();
+  for (let n; performance.now() - t0 < 60000 && (n = P.filter(p => p.isReady()).length) < P.length;) { tell?.(n / P.length); await nap(40); }
+}
+/** Đổi mức hình trong lúc chơi: giữ nguyên khung hình đang có, dựng xong chất liệu của mức mới rồi mới vẽ tiếp. */
+let brew = 0;
+async function shift(n, keep) {
+  const my = ++brew, now = Math.max(0, Math.min(4, n)), same = QUAL[now].shadow > 0 === QUAL[q].shadow > 0 && QUAL[now].bump === QUAL[q].bump;
+  if (!same) { q = now; lights(); setDetail(QUAL[q].aniso, QUAL[q].bump); compile(view); await warm(); if (my !== brew) return; }
+  brew = 0; setQ(now, keep); if (!same) for (const k in scenes) if (k !== view) compile(k);
+}
 // Người gác tốc độ. Đo khoảng cách giữa các khung hình theo từng đợt chừng hai giây:
-// chậm kéo dài thì hạ một mức; hạ tới mức nhẹ nhất mà vẫn không nhanh hơn thì máy đang tự giới hạn khung hình chứ không phải do hình nặng, nên trả lại mức cũ và thôi;
+// chậm kéo dài thì hạ một mức, chậm hẳn thì hạ liền mấy mức; hạ tới mức nhẹ nhất mà vẫn không nhanh hơn thì máy đang tự giới hạn khung hình chứ không phải do hình nặng, nên trả lại mức cũ và thôi;
 // chạy êm lâu ở màn vườn thì thử nâng một mức, mỗi lần mở app một lần, hai lần hỏng thì không thử mức đó nữa.
 const gov = { n: 0, sum: 0, slow: 0, skip: 120, ref: null, off: false, good: 0, probe: -1, tried: false };
 function watch(ms) {
-  if ((gfx.m || 'auto') !== 'auto' || gov.off || !started) return; if (gov.skip > 0) { gov.skip--; return; }
-  gov.n++; gov.sum += ms; if (ms > 24) gov.slow++; if (gov.n < 110) return;
-  const avg = gov.sum / gov.n, bad = gov.slow / gov.n; gov.n = gov.sum = gov.slow = 0;
-  if (gov.probe >= 0) { const back = gov.probe; gov.probe = -1; gfx.bad ||= {}; if (bad > .25) { gfx.bad[q] = (gfx.bad[q] || 0) + 1; setQ(back, true); gov.skip = 30; } else { gfx.bad[q] = 0; setQ(q, true); } return; }
-  if (bad > .25) { gov.good = 0; if (q < 4) { gov.ref ||= { avg, q }; setQ(q + 1, true); gov.skip = 30; } else if (gov.ref && avg > gov.ref.avg * .9) { setQ(gov.ref.q, true); gov.off = true; } else gov.ref = null; return; }
+  if ((gfx.m || 'auto') !== 'auto' || gov.off) return; if (gov.skip > 0) { gov.skip -= Math.min(15, Math.max(1, ms / 17)); return; }
+  gov.n++; gov.sum += ms; if (ms > 24) gov.slow++; if (gov.n < 110 && (gov.sum < 2600 || gov.n < 6)) return; // máy rất chậm thì vài khung hình đã đủ biết
+  const avg = gov.sum / gov.n, bad = gov.slow / gov.n; gov.n = gov.sum = gov.slow = 0; if (!started && avg < 70) return; // màn chờ chỉ vẽ 30 khung hình mỗi giây
+  if (gov.probe >= 0) { const back = gov.probe; gov.probe = -1; gfx.bad ||= {}; if (bad > .25) { gfx.bad[q] = (gfx.bad[q] || 0) + 1; shift(back, true); gov.skip = 30; } else { gfx.bad[q] = 0; setQ(q, true); } return; }
+  if (bad > .25) { gov.good = 0; if (q < 4) { gov.ref ||= { avg, q }; shift(q + (avg > 120 ? 4 : avg > 60 ? 2 : 1), true); gov.skip = 30; } else if (gov.ref && avg < 60 && avg > gov.ref.avg * .9) { shift(gov.ref.q, true); gov.off = true; } else gov.ref = null; return; }
   gov.ref = null; gov.good = bad < .04 && view === 'world' ? gov.good + 1 : 0;
-  if (gov.good >= 10 && !gov.tried && q > 1 && (gfx.bad?.[q - 1] || 0) < 2) { gov.tried = true; gov.probe = q; setQ(q - 1); gov.skip = 30; }
+  if (gov.good >= 10 && !gov.tried && q > 1 && (gfx.bad?.[q - 1] || 0) < 2) { gov.tried = true; gov.probe = q; shift(q - 1); gov.skip = 30; }
 }
 function free() { // vùng trống không bị nút che
   const r = { x: 0, y: $('#bar').offsetHeight, w: W0, h: H0 - $('#bar').offsetHeight }, n = $('#nav').getBoundingClientRect(); if (n.width < W0 * .5) { r.x = n.right; r.w = W0 - n.right; } else r.h = n.top - r.y;
@@ -150,7 +174,7 @@ function earn(kind, id, prize) { const first = seen(kind, id); if (!prize && !fi
 let pT; function persist() { clearTimeout(pT); pT = setTimeout(saveNow, 1500); }
 function saveNow() { if (!started) return; state.colony = colony.toSave(); store.save({ lang: state.lang, sound: state.sound, seen: state.seen, seeds: state.seeds, colony: state.colony }); }
 setInterval(() => started && !document.hidden && saveNow(), 30000); addEventListener('pagehide', saveNow);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); A.suspend(); } else if (started) A.resume(); });
+document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) { saveNow(); A.suspend(); } else if (started) A.resume(); });
 
 // ---------- Khay thức ăn ----------
 const thumbs = {};
@@ -159,10 +183,14 @@ const flags = makeFlags({ langs: app.langs, area: () => ({ ...rig.box, w: rig.bo
 const wx = makeWeather({ scene: world, W, colony, renderer, cam, low: () => q > 2 }), sky = makeForecast({ langs: app.langs, note, flags, colony, wx, box: $('#skies'), small: () => H0 < 560 && W0 > H0, aim: () => { shadowDue = true; rig.zoom = 1; rig.px = rig.py = 0; aim(); }, earn: id => earn('sky', id) });
 const tale = makeTale({ langs: app.langs, colony, flags, here: () => started && mode === 'feed', info: id => [info[id][1], info[id][2]] }, note);
 /** Chụp ảnh nhỏ của một vật 3D để làm nút. Đèn giống hệt đèn ngoài vườn (bóng không với tới), để chất liệu dựng ở đây dùng lại được khi vật ra sân, không phải dựng lần hai. */
-function shots(list) {
-  const s = new THREE.Scene(); s.environment = env; s.add(new THREE.HemisphereLight(0xffffff, 0xb08a60, 1.1)); const d = new THREE.DirectionalLight(0xfff0d2, 2.6); d.position.set(-3, 6, 4); s.add(d); const c = new THREE.PerspectiveCamera(28, 1, .1, 40), n = 176; d.castShadow = QUAL[q].shadow > 0; d.shadow.mapSize.set(16, 16); d.shadow.camera.far = 1; renderer.setPixelRatio(1); renderer.setSize(n, n, false); renderer.setClearColor(0, 0);
-  for (const { id, make, y = 2.6, z = 3.4, x = 0, r: R0, at } of list) { const o = new THREE.Group(); s.add(o); const done = make(o); let r = R0, m = at && new THREE.Vector3(...at); if (!r) { const b = new THREE.Box3().setFromObject(o); m = b.getCenter(new THREE.Vector3()); r = b.getSize(new THREE.Vector3()).length() / 2; } c.position.set(m.x + r * x, m.y + r * y, m.z + r * z); c.lookAt(m); c.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; renderer.render(s, c); const k = document.createElement('canvas'); k.width = k.height = n; k.getContext('2d').drawImage(canvas, 0, 0, n, n); thumbs[id] = k; s.remove(o); done?.(); freeFood(o); }
+function studio() { const s = new THREE.Scene(); s.environment = env; s.add(new THREE.HemisphereLight(0xffffff, 0xb08a60, 1.1)); const d = new THREE.DirectionalLight(0xfff0d2, 2.6); d.position.set(-3, 6, 4); s.add(d); d.castShadow = QUAL[q].shadow > 0; d.shadow.mapSize.set(16, 16); d.shadow.camera.far = 1; return { s, c: new THREE.PerspectiveCamera(28, 1, .1, 40) }; }
+/** Bày một vật vào phòng chụp, chưa chụp vội. */
+function pose(S, { id, make, y = 2.6, z = 3.4, x = 0, r, at }) { const o = new THREE.Group(); S.s.add(o); const done = make(o); let m = at && new THREE.Vector3(...at); if (!r) { const b = new THREE.Box3().setFromObject(o); m = b.getCenter(new THREE.Vector3()); r = b.getSize(new THREE.Vector3()).length() / 2; } o.visible = false; return { id, o, done, m, r, x, y, z }; }
+function snap({ s, c }, { id, o, done, m, r, x, y, z }) {
+  const n = 176; renderer.setPixelRatio(1); renderer.setSize(n, n, false); renderer.setClearColor(0, 0); o.visible = true; c.position.set(m.x + r * x, m.y + r * y, m.z + r * z); c.lookAt(m); c.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; renderer.render(s, c);
+  const k = document.createElement('canvas'); k.width = k.height = n; k.getContext('2d').drawImage(canvas, 0, 0, n, n); thumbs[id] = k; s.remove(o); done?.(); freeFood(o);
 }
+function shots(list) { const S = studio(); for (const k of list.map(j => pose(S, j))) snap(S, k); }
 const foodShots = () => FOODS.map(f => ({ id: f.id, make: g => { const o = makeFood(f.id); o.rotation.y = f.id === 'chili' || f.id === 'cinnamon' ? .5 : f.id === 'cheese' ? .9 : f.id === 'watermelon' || f.id === 'apple' ? .25 : -.35; g.add(o); } }));
 const foeShots = () => FOES.map(f => ({ id: f.id, r: .74, at: [f.id === 'f_centipede' ? 0 : .06, .2, 0], x: 1.6, y: 1.9, z: 2.6, make: g => showcase(f.id, makeFoe(f.id, g, false), .6, f.id === 'f_centipede' ? .58 : f.id === 'f_raid' ? .8 : .92) }));
 const homeShots = () => ['worker', 'soldier'].map(k => ({ id: 'k_' + k, r: .74, at: [k === 'soldier' ? .1 : .06, .24, 0], x: 1.6, y: 1.5, z: 2.6, make: g => { const w = new AntCrew(g, 1, { seg: 17 }), a = newAnt(1, k, LABSCALE['k_' + k] * (k === 'soldier' ? .68 : .78)); w.begin(); w.add(a); w.end(); } }));
@@ -276,7 +304,7 @@ $('#sound').onclick = () => { state.sound = !state.sound; A.setSound(state.sound
 for (const b of $('#nav').children) { const p = b.dataset.p; if (p) b.prepend(pic(p)); b.onclick = () => { A.unlock(); A.sfx.tap(); go(b.dataset.m); }; }
 pwa($('#report')); const dlg = $('#parents'); $('#adult').onclick = () => { report(); gfxUI(); dlg.showModal(); };
 function gfxUI() { const m = gfx.m || 'auto'; for (const b of $('#gfx').children) { const on = b.dataset.g === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } $('#gfxnote').textContent = m === 'auto' ? `App tự chọn mức hình theo sức máy, hiện ở mức ${5 - q} trên 4. Nếu vẫn thấy giật, hãy chọn Nhẹ nhất.` : m === 'best' ? 'Hình nét nhất, hợp với máy mạnh. Nếu thấy giật, hãy chọn Tự động.' : 'Hình mờ hơn và không có bóng đổ, đổi lại chạy mượt trên máy yếu.'; }
-for (const b of $('#gfx').children) b.onclick = () => { A.sfx.tap(); gfx.m = b.dataset.g; Object.assign(gov, { n: 0, sum: 0, slow: 0, skip: 60, ref: null, off: false, good: 0, probe: -1 }); setQ(gfx.m === 'best' ? 0 : gfx.m === 'fast' ? 4 : Math.max(1, gfx.q ?? 1), true); gfxUI(); }; $('#close').onclick = () => dlg.close(); dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+for (const b of $('#gfx').children) b.onclick = () => { A.sfx.tap(); gfx.m = b.dataset.g; Object.assign(gov, { n: 0, sum: 0, slow: 0, skip: 60, ref: null, off: false, good: 0, probe: -1 }); shift(gfx.m === 'best' ? 0 : gfx.m === 'fast' ? 4 : Math.max(1, gfx.q ?? 1), true); gfxUI(); }; $('#close').onclick = () => dlg.close(); dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 function report() {
   const n = p => Object.keys(state.seen).filter(k => k.startsWith(p)).length, rows = [['Chữ tiếng Việt đã nghe', n('letter:vi'), LETTERS_VI.length], ['Chữ tiếng Anh đã nghe', n('letter:en'), LETTERS_EN.length], ['Tiếng Việt đã nối vần', n('blend:vi'), WORDS.length], ['Từ tiếng Anh đã ghép', n('blend:en'), BLEND_EN.flat().length], ['Truyện đã đọc hết', n('story:'), STORIES.length], ['Món đã cho kiến thử', n('food:'), FOODS.length], ['Loài kiến đã xem', n('species:'), SPECIES.length], ['Thiên địch đã gặp', n('foe:'), FOES.length], ['Kiểu thời tiết đã xem', n('sky:'), SKIES.length]];
   $('#report').textContent = ''; for (const [t, a, b] of rows) { const r = el('div', 'row'); const s = el('span'); s.textContent = t; const m = el('span', 'meter'); m.style.setProperty('--p', Math.min(100, a / b * 100) + '%'); const c = el('b'); c.textContent = `${a}/${b}`; r.append(s, m, c); $('#report').append(r); }
@@ -287,9 +315,9 @@ $('#reset').onclick = () => { const b = $('#reset'); if (!b.dataset.sure) { b.da
 // ---------- Vòng lặp ----------
 let last = 0, fno = 0;
 function frame(t) {
-  requestAnimationFrame(frame); if (document.hidden || window.__app.still) { last = 0; return; }
-  const gap = t - last; if (last && gap < 10) return; // màn 120 Hz trở lên: vẽ 60 khung hình mỗi giây là đủ mượt, máy đỡ nóng
-  last = t; if (gap < 250) watch(gap); tick(Math.min(.05, gap / 1000 || .016));
+  requestAnimationFrame(frame); if (document.hidden || window.__app.still || brew) { last = 0; return; }
+  const gap = t - last; if (last && gap < (started ? 10 : 28)) return; // màn 120 Hz trở lên: vẽ 60 khung hình mỗi giây là đủ mượt, máy đỡ nóng; màn chờ thì 30 là đủ
+  if (last) watch(gap); last = t; tick(Math.min(.05, gap / 1000 || .016));
 }
 function tick(dt) {
   if (shadowDue || ++fno % QUAL[q].every === 0) { renderer.shadowMap.needsUpdate = true; shadowDue = false; }
@@ -310,15 +338,26 @@ new MutationObserver(() => { if (['letters', 'blend', 'tone', 'story', 'song'].i
 
 // ---------- Mở app ----------
 if (location.hash !== '#test') renderer.setAnimationLoop(null);
-lights(); shots([...foodShots(), ...foeShots(), ...homeShots()]); lang(state.lang); tray(); soundBtn(); castes(); $('#seedn').textContent = state.seeds; $('#count').textContent = colony.ants.length;
+canvas.addEventListener('webglcontextrestored', () => { saveNow(); location.reload(); }); // máy thu lại card đồ hoạ (hay gặp khi để app chạy nền lâu): có lại thì mở lại app
+/** Đo một khung hình thật, tính cả lúc card vẽ xong, để chọn mức hình ngay từ đầu. */
+function gauge() { const g = renderer.getContext(), p = new Uint8Array(4), one = () => { const t = performance.now(); shadowDue = true; tick(0); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, p); return performance.now() - t; }; one(); return Math.min(one(), one()); }
+lights();
+{ // bày đồ ra trước, dựng mọi chất liệu cùng một lượt, rồi mới chụp ảnh nhỏ cho các nút
+  const S = studio(), L = []; let t = performance.now(); const rest = async () => { if (performance.now() - t > 14) { await nap(); t = performance.now(); } }, up = k => { boot.build = k; bar(); };
+  for (const j of [...foodShots(), ...foeShots(), ...homeShots()]) { L.push(pose(S, j)); await rest(); }
+  up(.1); renderer.compile(S.s, S.c); await nap(); for (const k in scenes) { compile(k); await nap(); } await warm(n => up(.1 + .7 * n));
+  for (const [i, k] of L.entries()) { snap(S, k); up(.8 + .15 * i / L.length); await rest(); }
+}
+lang(state.lang); tray(); soundBtn(); castes(); $('#seedn').textContent = state.seeds; $('#count').textContent = colony.ants.length;
 for (const [k, i] of [['#tidy', 'broom'], ['#scent', 'scent'], ['#enemy', 'spider'], ['#adult', 'people'], ['#close', 'x']]) $(k).innerHTML = ico(i); $('#unfollow').prepend(el('i', '', ico('back')));
 $('#nav').hidden = $('#tray').hidden = $('#tools').hidden = true; mode = 'feed'; rig.gyaw = .3; resize(); rig.box = { x: 0, y: 0, w: W0, h: H0 }; Object.assign(rig, { x: 0, y: -9, z: 4, d: 110, yaw: -.35, pitch: .3 }); 
 for (let i = 0; i < 260; i++) colony.step(.05); addEventListener('resize', resize);
 // Vẽ thử màn soi kiến và màn học một lần ngay lúc đang tải, để máy dựng xong chất liệu từ bây giờ; lần đầu bé đổi màn sẽ không bị khựng
-for (const v of ['lab', 'stage', 'world']) { view = v; shadowDue = true; tick(0); }
-requestAnimationFrame(frame);
+for (const v of ['lab', 'stage', 'world']) { view = v; shadowDue = true; tick(0); await nap(); }
+if ((gfx.m || 'auto') === 'auto' && q < 4) { const ms = gauge(), by = ms > 120 ? 4 : ms > 60 ? 2 : ms > 40 ? 1 : 0; if (by) await shift(q + by); }
 const btn = $('#play'), open = () => { if (started) return; A.unlock(); started = true; document.body.classList.add('in'); $('#start').remove(); $('#nav').hidden = false; app.told.feed = 1; go('feed'); const w = app.langs(); A.say(w.flatMap(l => [`${l}_say_welcome`, 150]).concat(w.flatMap(l => [`${l}_say_feed`, 150]))); hint = 14; };
-A.loadVoices(p => { $('#load').style.setProperty('--p', Math.round(p * 100) + '%'); }).catch(() => { $('#load').textContent = 'Chưa tải được giọng đọc. App vẫn chạy, nhưng không có tiếng cô giáo. Tải lại trang để thử lần nữa.'; return 'quiet'; }).then(q => { btn.disabled = false; btn.onclick = open; if (q !== 'quiet') $('#load').hidden = true; });
+voices.then(() => { btn.disabled = false; btn.onclick = open; if (boot.ok) $('#load').hidden = true; else $('#load').textContent = 'Chưa tải được giọng đọc. App vẫn chạy, nhưng không có tiếng cô giáo. Tải lại trang để thử lần nữa.'; });
 store.connect(state.savedAt, v => { Object.assign(state, { seen: v.seen || {}, seeds: v.seeds || 0 }); $('#seedn').textContent = state.seeds; if (!started && v.colony?.ants) { while (colony.ants.length < Math.min(60, v.colony.ants)) colony.spawn(colony.soldiers() < (v.colony.soldiers || Math.ceil(v.colony.ants / 6)) ? 'soldier' : 'worker'); if (v.colony.stores) { colony.stores = v.colony.stores; colony.drawStores(); } colony.born = v.colony.born || 0; $('#count').textContent = colony.ants.length; } });
-window.__app = { colony, wx, sky, tale, note, go, tick, rig, learn, stage, state, A, tapAt, choose, set follow(a) { follow = a; $('#follow').hidden = false; }, setKind, hold: () => hold, cam, gl: renderer, world, lab, gov, setQ, watch, gfx, q: () => q };
+window.__app = { colony, wx, sky, tale, note, go, tick, rig, learn, stage, state, A, tapAt, choose, set follow(a) { follow = a; $('#follow').hidden = false; }, setKind, hold: () => hold, cam, gl: renderer, world, lab, gov, setQ, shift, watch, gauge, gfx, q: () => q, brew: () => brew };
+shadowDue = true; tick(0); canvas.classList.remove('wait'); requestAnimationFrame(frame);
 void DOOR; void WALL; void TANK; void ground; void FACTOR; void STRIDE;
