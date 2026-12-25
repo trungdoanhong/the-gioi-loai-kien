@@ -1,0 +1,73 @@
+// Giọng đọc (thu sẵn), bài hát, và tiếng động tổng hợp.
+let ctx, master, index, buf = {}, cache = new Map(), token = 0, now = null, queue = [], running = false, songEl = null;
+export const sound = { on: true };
+export const clips = () => index?.clips || {};
+export const songWords = id => index?.songs[id] || [];
+
+export function unlock() {
+  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); master = ctx.createGain(); master.connect(ctx.destination); }
+  if (ctx.state !== 'running') ctx.resume();
+}
+export async function loadVoices(progress) {
+  index = await (await fetch('audio/voice-index.json')).json();
+  const total = { vi: 0, en: 0 }; for (const k in index.clips) { const c = index.clips[k]; total[c[0]] = Math.max(total[c[0]], c[1] + c[2]); }
+  const got = { vi: 0, en: 0 }, tell = () => progress((got.vi + got.en) / (total.vi + total.en));
+  await Promise.all(['vi', 'en'].map(async l => {
+    const r = await fetch(`audio/voice-${l}.mp3`); if (!r.ok) throw new Error('voice ' + l);
+    const keep = b => { const h = new Uint8Array(b, 0, Math.min(10, b.byteLength)); buf[l] = h[0] === 73 && h[1] === 68 && h[2] === 51 ? b.slice(10 + (h[6] << 21 | h[7] << 14 | h[8] << 7 | h[9])) : b; }; // bỏ thẻ ID3 nếu tệp bị gắn thêm ở đầu
+    if (!r.body?.getReader) { const b = await r.arrayBuffer(); got[l] = b.byteLength; keep(b); tell(); return; }
+    const rd = r.body.getReader(), parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got[l] += value.length; tell(); }
+    const u = new Uint8Array(got[l]); let o = 0; for (const p of parts) { u.set(p, o); o += p.length; } keep(u.buffer);
+  }));
+}
+function decode(id) {
+  const c = index?.clips[id]; if (!c || !buf[c[0]] || !ctx) return Promise.resolve(null);
+  if (cache.has(id)) return cache.get(id);
+  const p = new Promise(ok => { const s = buf[c[0]].slice(c[1], c[1] + c[2]); const r = ctx.decodeAudioData(s, ok, () => ok(null)); r?.catch?.(() => ok(null)); });
+  cache.set(id, p); if (cache.size > 90) cache.delete(cache.keys().next().value); return p;
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function playClip(id, my, opt = {}) {
+  const b = await decode(id); if (my !== token) return false;
+  const len = index?.clips[id]?.[3] || .6, from = opt.from || 0, dur = Math.max(.08, (opt.to ?? (b ? b.duration : len)) - from);
+  opt.onStart?.(id, dur);
+  if (b && sound.on) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g); g.connect(master); const t = ctx.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .012); if (opt.to) { g.gain.setValueAtTime(1, t + dur - .03); g.gain.linearRampToValueAtTime(0, t + dur); } s.start(t, from, dur); now = s; }
+  const t0 = performance.now(), T = dur * 1000 + (opt.gap ?? 90);
+  while (performance.now() - t0 < T) { if (my !== token) return false; opt.tick?.((performance.now() - t0) / 1000 + from); await wait(Math.min(30, Math.max(4, T - (performance.now() - t0)))); }
+  return true;
+}
+/** Đọc ngay một dãy đoạn, ngắt mọi thứ đang đọc. Trả về false nếu bị ngắt giữa chừng. */
+export async function say(ids, opt = {}) {
+  hush(); const my = token; running = true;
+  for (const id of [].concat(ids)) { if (typeof id === 'number') { await wait(id); if (my !== token) return false; continue; } if (!await playClip(id, my, opt)) return false; }
+  if (my === token) { running = false; next(); } return my === token;
+}
+/** Xếp hàng: đọc sau khi câu đang đọc xong. Bỏ qua nếu hàng đã dài. */
+export function later(ids, opt) { if (queue.length > 1) return; queue.push([ids, opt]); if (!running) next(); }
+function next() { const q = queue.shift(); if (!q) return; const rest = queue; queue = []; const p = say(q[0], q[1]); queue = rest; return p; }
+export function hush() { token++; running = false; queue = []; try { now?.stop(); } catch { /* đã dừng */ } now = null; }
+export const speaking = () => running;
+
+// ---------- Tiếng động ----------
+function tone(f, t, d, type, v, f2) { if (!ctx || !sound.on) return; const o = ctx.createOscillator(), g = ctx.createGain(), T = ctx.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, T); if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + d); g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(v, T + .008); g.gain.exponentialRampToValueAtTime(.0008, T + d); o.connect(g); g.connect(master); o.start(T); o.stop(T + d + .05); }
+export const sfx = {
+  tap: () => tone(520, 0, .07, 'triangle', .10, 700),
+  drop: () => { tone(260, 0, .16, 'sine', .3, 90); tone(900, 0, .03, 'triangle', .06); },
+  good: () => [659, 784, 1047].forEach((f, i) => tone(f, i * .09, .3, 'triangle', .13)),
+  no: () => tone(300, 0, .22, 'sine', .14, 210),
+  join: () => { tone(392, 0, .12, 'triangle', .14); tone(523, .1, .22, 'triangle', .14); },
+  alarm: () => { for (let i = 0; i < 3; i++) tone(740, i * .16, .09, 'triangle', .12, 980); },
+  seed: () => tone(1200, 0, .09, 'sine', .07, 1700),
+  mat: (m, k = 1) => { // tiếng chạm vào từng loại chất
+    if (m === 'liquid') { tone(300, 0, .14, 'sine', .13 * k, 130); tone(520, .07, .10, 'sine', .07 * k, 760); } else if (m === 'soft') tone(170, 0, .12, 'sine', .20 * k, 80);
+    else if (m === 'crisp') for (const [f, d] of [[1500, 0], [1100, .025], [1900, .05]]) tone(f, d, .03, 'square', .035 * k, f * .5); else if (m === 'grain') for (let i = 0; i < 6; i++) tone(2400 + i * 330, i * .03, .02, 'triangle', .05 * k);
+    else if (m === 'glass') { tone(2300, 0, .35, 'sine', .08 * k); tone(3480, 0, .22, 'sine', .04 * k); } else { tone(900, 0, .05, 'triangle', .14 * k, 420); tone(1500, .01, .03, 'square', .03 * k, 700); } },
+  note: f => { tone(f, 0, .9, 'sine', .26); tone(f * 3.98, 0, .22, 'sine', .07); tone(f * 2, 0, .5, 'triangle', .05); }
+};
+// ---------- Bài hát ----------
+export function playSong(id, from, onEnd) { stopSong(); hush(); songEl = new Audio(`audio/${id}.mp3`); songEl.muted = !sound.on; songEl.onended = () => { songEl = null; onEnd(); }; songEl.onerror = () => { songEl = null; onEnd(true); }; const go = () => { try { songEl.currentTime = from; } catch { /* chưa tua được */ } }; songEl.addEventListener('loadedmetadata', go, { once: true }); songEl.play()?.catch(() => { if (songEl) { songEl = null; onEnd(true); } }); }
+export function stopSong() { if (songEl) { songEl.onended = null; songEl.onerror = null; songEl.pause(); songEl = null; } }
+export const songTime = () => songEl ? songEl.currentTime : -1;
+export function setSound(on) { sound.on = on; if (!on) { try { now?.stop(); } catch { /* đã dừng */ } } if (songEl) songEl.muted = !on; }
+export const suspend = () => { ctx?.suspend(); songEl?.pause(); };
+export const resume = () => { ctx?.resume(); songEl?.play()?.catch(() => {}); };
