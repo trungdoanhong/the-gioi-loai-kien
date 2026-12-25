@@ -17,11 +17,23 @@ const CARRY = { rice: [2, 3, 6], sesame: [1, 1, 2], bread: [1, 2, 4], cricket: [
 const PORTION = { drink: [7, 14, 26], crumb: [6, 13, 26] };
 export const MAX_ANTS = 60;
 const HX = DOOR.x, HZ = DOOR.z;
+const COT = { r_nursery: [0, -.35, 1], r_rest: [.2, -.3, .85], r_store: [.1, .75, .9], r_queen: [-.6, -1.75, 1] }; // chỗ đặt em bé trong từng phòng: lệch so với giữa phòng, và độ rộng
+const CALM = { out: 7, pace: 1, grow: 1, baby: 'r_nursery', rooms: ['r_store', 'r_rest', 'r_nursery', 'r_nursery', 'r_queen', 'r_queen', 'r_trash'] };
+/** Đàn kiến sống theo thời tiết. out: mấy con ra ngoài, pace: nhịp đi, grow: em bé lớn nhanh hay chậm, baby: phòng đặt em bé, rooms: phòng kiến thợ hay ở, soil: việc đất ở cửa tổ.
+    start: mở đầu chuyện có mấy con đang ở ngoài, trong đó mấy kiến lính, và chúng nán lại lâu nhất bao nhiêu giây. run: tốc độ lúc về tổ. */
+export const SKY = {
+  w_sun: { start: [9, 1], out: 14, pace: 1.1, grow: 1.6, baby: 'r_rest', rooms: ['r_rest', 'r_rest', 'r_rest', 'r_store', 'r_queen', 'r_nursery'] },
+  w_hot: { start: [13, 2, 9], run: 4.4, out: 0, pace: 1.35, grow: 1, baby: 'r_queen', rooms: ['r_queen', 'r_queen', 'r_queen', 'r_nursery', 'r_trash'] },
+  w_rain: { start: [13, 2, 9], run: 3.4, out: 0, pace: 1.3, grow: 1, baby: 'r_store', rooms: ['r_store', 'r_store', 'r_store', 'r_rest', 'r_rest', 'r_queen'], soil: { at: 'dam', n: 46 } },
+  w_after: { start: [4, 0], out: 9, pace: 1, grow: 1, baby: 'r_nursery', rooms: CALM.rooms, soil: { at: 'spoil', n: 44 } },
+  w_wind: { start: [9, 3], out: 8, pace: .9, grow: 1, baby: 'r_nursery', rooms: ['r_nursery', 'r_nursery', 'r_store', 'r_rest', 'r_queen'], soil: { at: 'lid', n: 26 } },
+  w_cold: { start: [9, 2, 6], out: 0, pace: .5, grow: .1, baby: 'r_queen', rooms: ['r_queen'], close: true }
+};
 
 export class Colony {
   constructor(scene, world, save, on) {
     this.scene = scene; this.world = world; this.on = on; this.foods = []; this.trailDots = []; this.time = 0; this.speed = 1; this.showTrail = true;
-    this.crew = new AntCrew(scene, MAX_ANTS + 2); this.ants = []; this.uid = 1;
+    this.crew = new AntCrew(scene, MAX_ANTS + 10); this.ants = []; this.uid = 1; this.guests = []; this.sky = CALM; this.skyId = null; this.gust = 0; this.clods = []; this.babyAt = 'r_nursery'; this.work = false;
     this.stores = save.stores || [['rice', 0xfaf6e8], ['sesame', 0xe9cf96], ['corn', 0xf6c22d], ['rice', 0xfaf6e8], ['bread', 0xd9a766], ['rice', 0xfaf6e8], ['sesame', 0xe9cf96], ['corn', 0xf6c22d]].map(x => x[1]);
     this.sweet = save.sweet ?? 6; this.protein = save.protein ?? 5; this.born = save.born || 0; this.brood = [];
     const n = Math.min(MAX_ANTS - 1, Math.max(24, save.ants || 28));
@@ -35,6 +47,7 @@ export class Colony {
     this.trail = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false }), 700); this.trail.count = 0; this.trail.frustumCulled = false; scene.add(this.trail);
     this.rocks = world.obst.map(o => disc(o.x, o.z, o.r * .92)); this.door = disc(HX, HZ, 2.7); this.bits = [];
     this.bitM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .7 }), 220); this.bitM.count = 0; this.bitM.frustumCulled = false; this.bitM.castShadow = true; scene.add(this.bitM);
+    this.clodM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), 60); this.clodM.count = 0; this.clodM.frustumCulled = false; this.clodM.castShadow = this.clodM.receiveShadow = true; scene.add(this.clodM);
     this.hold = null; this.foes = new Foes(this, scene); this.threat = save.threat || 0; this.guardT = 0;
     this.sched = 0; this.brewT = 0; this.drawBrood(); this.drawStores();
   }
@@ -49,8 +62,12 @@ export class Colony {
   placeIn(a, r) { a.room = r; [a.x, a.y] = this.spot(r); }
   spot(r) { const R = ROOMS[r]; for (let i = 0; i < 8; i++) { const t = rnd(6.28), k = Math.sqrt(rnd()) * .74, x = R.x + Math.cos(t) * k * R.rx, y = R.y + Math.sin(t) * k * R.ry; if (r !== 'r_queen' || Math.abs(x - ROOMS.r_queen.x - 1) > 2.3 || Math.abs(y - ROOMS.r_queen.y) > .9) return [x, y]; } return [R.x - R.rx * .6, R.y]; }
   addBrood(k, t = 0, at) {
-    if (this.brood.length > 58) return null; const R = ROOMS.r_nursery, base = { egg: -3.1, larva: 0, pupa: 3 }[k], n = this.brood.filter(b => b.k === k).length;
-    const b = { k, t, x: R.x + base + (n % 5 - 2) * .42 + rnd(-.1, .1), y: R.y - .35 + (Math.floor(n / 5) - .6) * .5 + rnd(-.08, .08), r: rnd(6.28), held: null }; if (at) { b.x = at[0]; b.y = at[1]; b.fresh = true; } this.brood.push(b); return b;
+    if (this.brood.length > 58) return null; const b = { k, t, x: 0, y: 0, r: 0, held: null, nurse: null }; this.brood.push(b); if (at) { b.x = at[0]; b.y = at[1]; b.r = rnd(6.28); b.room = 'r_queen'; b.fresh = true; } else this.lay(b, 'r_nursery'); return b;
+  }
+  /** Đặt em bé vào chỗ trống đầu tiên trong phòng, trứng, ấu trùng và nhộng nằm riêng từng nhóm. */
+  lay(b, room) {
+    const used = new Set(this.brood.filter(q => q !== b && q.k === b.k && q.room === room && !q.held).map(q => q.slot)), R = ROOMS[room], [ox, oy, w] = COT[room]; let n = 0; while (used.has(n)) n++;
+    Object.assign(b, { room, slot: n, r: rnd(6.28), x: R.x + ox + { egg: -3.1, larva: 0, pupa: 3 }[b.k] * w + (n % 5 - 2) * .42 + rnd(-.1, .1), y: R.y + oy + (Math.floor(n / 5) - .6) * .5 + rnd(-.08, .08) });
   }
 
   // ---------- Thức ăn ----------
@@ -133,19 +150,75 @@ export class Colony {
     dt = Math.min(dt, .05) * this.speed; this.time += dt;
     for (const f of [...this.foods]) this.stepFood(f, dt); this.solve(dt); this.solve(dt); for (const f of this.foods) if (f.moved && f.state !== 'falling') { f.moved = false; this.placeFood(f); } this.stepBits(dt);
     this.sched -= dt; if (this.sched < 0) { this.sched = .5; this.schedule(); }
-    for (const a of this.ants) { a.t += dt; const x0 = a.pos.x, y0 = a.pos.y, z0 = a.pos.z; if (a.layer === 'top') this.stepTop(a, dt); else if (a.layer === 'nest') this.stepNest(a, dt); else this.stepDoor(a, dt); const moved = Math.min(.4, Math.hypot(a.pos.x - x0, a.pos.y - y0, a.pos.z - z0)); a.phase += (a.back ? -1 : 1) * moved / (STRIDE * a.scale * CASTE[a.caste].size); a.gait += ((moved > dt * .12 ? 1 : 0) - a.gait) * Math.min(1, dt * 9); }
-    this.foes.step(dt); this.watchOut(dt); this.separate(); this.stepBrood(dt); this.stepTrail(dt);
+    this.gust = this.skyId === 'w_wind' ? Math.max(0, Math.min(1, .25 + .75 * Math.sin(this.time * 1.15) + .3 * Math.sin(this.time * 2.7 + 1))) : 0; const pace = dt * this.sky.pace, deep = this.huddle ? pace * 1.45 : pace; // trời lạnh thì cả đàn chậm lại, xuống sâu ấm hơn thì đỡ chậm
+    for (const a of this.ants) { const step = a.layer === 'nest' ? deep : pace; a.t += step; const x0 = a.pos.x, y0 = a.pos.y, z0 = a.pos.z; if (a.layer === 'top') this.stepTop(a, step); else if (a.layer === 'nest') this.stepNest(a, step); else this.stepDoor(a, step); const moved = Math.min(.4, Math.hypot(a.pos.x - x0, a.pos.y - y0, a.pos.z - z0)); a.phase += (a.back ? -1 : 1) * moved / (STRIDE * a.scale * CASTE[a.caste].size); a.gait += ((moved > step * .12 ? 1 : 0) - a.gait) * Math.min(1, dt * 9); }
+    this.stepClods(dt); this.foes.step(dt); this.watchOut(dt); this.separate(); this.stepBrood(dt); this.stepTrail(dt);
   }
-  draw() { const c = this.crew; c.begin(); for (const a of this.ants) c.add(a); c.end(); this.foes.draw(); }
+  draw() { const c = this.crew; c.begin(); for (const a of this.ants) c.add(a); for (const a of this.guests) c.add(a); c.end(); this.foes.draw(); }
   schedule() {
-    const top = this.ants.filter(a => a.layer !== 'nest' || a.job === 'out'); let need = 7;
+    this.moveBabies(); if (this.work && this.sky.soil) this.sendDiggers(this.sky.soil); if (!this.sky.out) return;
+    const top = this.ants.filter(a => (a.layer !== 'nest' || a.job === 'out') && a.clod === undefined); let need = this.sky.out;
     for (const f of this.foods) { f.on = top.filter(a => a.target === f).length; if (f.want > f.on) need += f.want - f.on; }
     need = Math.min(need + this.foods.reduce((s, f) => s + Math.min(f.on, f.want), 0) * .5, this.ants.length * .62);
     for (const f of this.foods) if (f.callS > 0 && !f.open && !this.ants.some(a => a.caste === 'soldier' && a.target === f)) { const a = this.ants.find(a => a.caste === 'soldier' && a.layer === 'nest' && a.job !== 'out' && !a.brood && a.load === null); if (a) { a.job = 'out'; a.target = f; this.go(a, 'door'); } }
     let send = Math.min(2, Math.ceil(need - top.length)); if (send <= 0) return;
-    const idle = this.ants.filter(a => a.layer === 'nest' && a.job !== 'out' && a.job !== 'guard' && a.caste !== 'queen' && !a.brood && a.load === null);
-    while (send-- > 0 && idle.length) { const a = idle.splice(Math.floor(rnd(idle.length)), 1)[0], f = this.foods.filter(f => f.want > (f.on || 0)).sort((p, q) => q.d.love - p.d.love)[0]; a.job = 'out'; a.target = f || null; if (f) f.on++; this.go(a, 'door'); }
+    const idle = this.idle(), big = this.skyId === 'w_wind' && top.filter(a => a.caste === 'soldier').length < 5; // gió to thì kiến lính nặng hơn ra trước
+    while (send-- > 0 && idle.length) { const i = big ? idle.findIndex(a => a.caste === 'soldier') : -1, a = idle.splice(i >= 0 ? i : Math.floor(rnd(idle.length)), 1)[0], f = this.foods.filter(f => f.want > (f.on || 0)).sort((p, q) => q.d.love - p.d.love)[0]; a.job = 'out'; a.target = f || null; if (f) f.on++; this.go(a, 'door'); }
   }
+  idle() { return this.ants.filter(a => a.layer === 'nest' && a.caste !== 'queen' && !['out', 'guard', 'nurse'].includes(a.job) && !a.brood && a.load === null); }
+
+  // ---------- Thời tiết ----------
+  /** Đổi thời tiết, id rỗng là trời thường. Trời xấu thì những con ở ngoài bỏ dở mọi việc mà về. */
+  setSky(id, begin) {
+    this.skyId = id || null; this.sky = SKY[id] || CALM; this.work = false; this.babyAt = 'r_nursery'; for (const c of this.clods) c.gone = true; const stay = !this.sky.out; let n = 0;
+    if (id) { for (const a of this.ants) if (a.fetch || a.brood) { a.fetch = a.brood = null; a.job = null; } for (const b of this.brood) { b.held = b.nurse = null; if (!b.fresh) b.room = null; } for (const b of this.brood) if (!b.fresh) this.lay(b, 'r_nursery'); } // chuyện nào cũng bắt đầu từ phòng em bé
+    if (stay || begin) for (const f of this.foods) if (f.state !== 'held' && f.state !== 'falling') { if (f.state === 'moving') { f.state = 'rest'; f.liftY = 0; f.moved = true; } this.scatter(f); if (stay) { f.want = 0; f.called = false; } }
+    for (const a of this.ants) {
+      if (a.caste === 'queen') continue; if (a.clod !== undefined) { a.clod = undefined; if (a.layer === 'nest') a.job = null; else if (a.state === 'soil') a.state = 'home'; a.load = null; }
+      if (a.layer === 'top' && stay && !a.held && !['flung', 'dazed'].includes(a.state)) Object.assign(a, { state: id === 'w_rain' && n++ % 2 === 0 ? 'alarm' : 'home', foe: null, target: null, lay: false, lift: 0, post: undefined });
+      if (a.layer === 'nest' && (a.state === 'idle' || a.state === 'share')) { a.state = 'idle'; a.sub = null; a.wait = rnd(2.5); }
+      if (a.layer === 'nest' && stay && (a.job === 'out' || a.job === 'guard')) { a.job = null; a.target = null; a.post = undefined; this.go(a, pick(this.rooms)); }
+    }
+    if (begin && this.sky.start) { this.gather(...this.sky.start); this.trailDots = this.trailDots.filter(d => !d.hot); } this.sched = 0;
+  }
+  /** Mở đầu một chuyện: n con đang ở rải rác trên mặt đất, có big kiến lính. Trời xấu thì từng con lần lượt bỏ về trong vòng wait giây, để bé kịp nhìn. */
+  gather(n, big, wait = 0) {
+    const L = this.ants.filter(a => a.layer === 'top' && a.caste !== 'queen' && !a.held), free = this.idle(), want = k => (k === 'soldier' ? big : n - big) - L.filter(a => a.caste === k).length;
+    for (const k of ['soldier', 'worker']) for (const a of free.filter(a => a.caste === k).slice(0, Math.max(0, want(k)))) { Object.assign(a, { layer: 'top', job: null, room: null, path: [], sub: null, belly: 0 }); L.push(a); }
+    L.forEach((a, i) => { let x, z, t = 0; do { x = rnd(-17, 17); z = rnd(-5, 6.6); } while (t++ < 40 && (Math.hypot(x - HX, z - HZ) < 7 || this.world.obst.some(o => Math.hypot(x - o.x, z - o.z) < o.r + 1) || this.foods.some(f => Math.hypot(x - f.x, z - f.z) < f.r + 1) || L.some((b, j) => j < i && Math.hypot(x - b.x, z - b.z) < 2.4))); Object.assign(a, { x, z, th: rnd(6.28), state: 'wander', patience: rnd(15, 40), target: null, foe: null, load: null, lay: false, lift: 0, tilt: 0, air: 0, flip: 0, post: undefined, linger: this.time + 1.2 + wait * i / L.length }); });
+  }
+  /** Tới đoạn kể chuyện trong tổ thì kiến mới bế em bé đi và đắp đất, để bé kịp nhìn từ đầu. */
+  startWork() { if (!this.skyId || this.work) return; this.work = true; this.babyAt = this.sky.baby; this.sched = 0; for (const a of this.ants) if (a.layer === 'nest' && a.state === 'idle') a.wait = Math.min(a.wait, rnd(1.6)); }
+  get rooms() { return this.work ? this.sky.rooms : CALM.rooms; }
+  get huddle() { return this.work && this.sky.close; }
+  /** Kiến thợ bế em bé sang phòng hợp với thời tiết. */
+  moveBabies() {
+    const to = this.babyAt, far = this.brood.filter(b => !b.held && !b.fresh && !b.nurse && b.room !== to); let n = Math.min(4, 16 - this.ants.filter(a => a.fetch || a.brood).length); if (!far.length || n <= 0) return;
+    const free = this.idle(); for (const b of far) { if (n-- <= 0) break; let i = -1, bd = 1e9; free.forEach((a, k) => { const d = Math.hypot(a.x - b.x, a.y - b.y) + (a.caste === 'soldier' ? 12 : 0); if (d < bd) { bd = d; i = k; } }); if (i < 0) break; const a = free.splice(i, 1)[0]; a.job = 'nurse'; a.fetch = b; b.nurse = a; this.go(a, b.room); a.path[a.path.length - 1] = [b.x, b.y]; }
+  }
+  /** Cho kiến thợ tha đất ra cửa. dam: đắp quanh cửa chặn nước; spoil: đổ đất đào được ra ngoài; lid: bịt bớt cửa chắn gió. */
+  sendDiggers({ n }) {
+    const live = this.clods.filter(c => !c.gone).length, on = this.ants.filter(a => a.clod !== undefined); if (live + on.length >= n || on.length >= 9) return;
+    const L = this.idle().filter(a => a.caste === 'worker').sort((a, b) => Math.hypot(a.x - HX, a.y) - Math.hypot(b.x - HX, b.y)).slice(0, 2), used = new Set([...this.clods.filter(c => !c.gone).map(c => c.i), ...on.map(a => a.clod)]);
+    for (const a of L) { let i = 0; while (used.has(i)) i++; used.add(i); a.clod = i; a.job = 'out'; a.target = null; a.load = 0x7d4c2b; a.loadSize = .3; this.go(a, 'door'); }
+  }
+  clodSpot(i) { // chỗ đặt viên đất thứ i, chừa lối ra vào ở phía phải
+    const k = this.sky.soil?.at, h = n => { const v = Math.sin(i * 12.99 + n * 78.23) * 43758.55; return v - Math.floor(v); }, arc = u => -1.05 - u * 4.1; // góc quanh cửa, không đụng mặt kính
+    if (k === 'dam') { const row = Math.floor(i / 17), t = arc((i % 17 + .5 * (row % 2)) / 17), d = 2.02 + (h(1) - .5) * .3 + (row === 2 ? 0 : row * .32); return [HX + Math.cos(t) * d, HZ + Math.sin(t) * Math.min(d, 1.25 + .9 * (Math.sin(t) < 0)), row === 2 ? .34 : .06, .25 + h(2) * .07]; }
+    if (k === 'lid') { const t = -1.5 - h(1) * 3.6, d = 1.25 - Math.sqrt((i % 13) / 13) * 1.05; return [HX + Math.cos(t) * d - .12, HZ + Math.sin(t) * d * .85, 'rim', .27 + h(2) * .08]; }
+    const t = arc(h(1)), d = 2.7 + h(2) ** 1.4 * 2.1; return [HX + Math.cos(t) * d, Math.min(8.3, HZ + Math.sin(t) * d), .04, .15 + h(3) * .16];
+  }
+  putClod(a) { const [x, z, y, r] = this.clodSpot(a.clod); this.clods.push({ i: a.clod, x, z, y: y === 'rim' ? .42 : ground(x, z) + y, r, k: .4, a: rnd(6.28) }); a.clod = undefined; a.load = null; a.loadSize = 0; a.state = 'home'; a.lay = false; a.target = null; }
+  stepClods(dt) {
+    const M = this.clodM; let n = 0; for (const c of this.clods) { c.k = c.gone ? c.k - dt * 1.6 : Math.min(1, c.k + dt * 4); if (c.k <= 0 || n >= 60) continue; this.e.set(c.a, c.a * 2, 0); this.m.compose(this.v.set(c.x, c.y, c.z), this.q.setFromEuler(this.e), this.sc.set(c.r, c.r * .8, c.r).multiplyScalar(c.k)); M.setMatrixAt(n, this.m); M.setColorAt(n++, this.cc.setHSL(.065, .47, .27 + .07 * Math.sin(c.a * 7))); }
+    this.clods = this.clods.filter(c => c.k > 0); M.count = n; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+  }
+  /** Trời lạnh: chỗ đứng sát nhau quanh kiến chúa. */
+  nook(a) {
+    const R = ROOMS.r_queen; if (!this.nooks) { this.nooks = []; for (let j = 0; j < 9; j++) for (let i = -8; i <= 8; i++) { const x = i * .82 + (j % 2) * .41, y = -1.15 + j * .47, u = (x - 1) / 2.35, v = (y + .1) / .82; if ((x / (R.rx * .9)) ** 2 + (y / (R.ry * .84)) ** 2 > 1 || u * u + v * v < 1) continue; this.nooks.push([R.x + x, R.y + y, u * u + v * v]); } this.nooks.sort((p, q) => p[2] - q[2]); }
+    const [x, y] = this.nooks[(this.ants.indexOf(a) - 1 + this.nooks.length) % this.nooks.length]; return [x + rnd(-.06, .06), y + rnd(-.05, .05)];
+  }
+
   // ---------- Bảo vệ tổ ----------
   /** Con kiến a bị kẻ địch f tóm hoặc trượt xuống hố. */
   seize(a, f) { if (a.target?.slots) a.target.slots = a.target.slots.filter(b => b !== a); Object.assign(a, { held: f, state: 'caught', target: null, load: null, lay: false, lift: 0, foe: null, feel: 1 }); }
@@ -162,7 +235,7 @@ export class Colony {
         else if (f.alarm >= 1 && this.ants.filter(b => b.foe === f && b.caste === 'worker').length < 6) this.charge(a, f); // kiến thợ giữ chân kẻ địch cho kiến lính cắn
       }
     }
-    if ((this.guardT -= dt) < 0) { this.guardT = 1.5; const G = this.ants.filter(a => a.job === 'guard' || a.state === 'guard'); if (G.length < 2 && !this.foes.list.length) { const a = this.ants.find(a => a.caste === 'soldier' && a.layer === 'nest' && a.job !== 'out' && !a.brood && a.load === null && !(a.rest > this.time)); if (a) { a.job = 'guard'; a.post = [-2.75, -.45, -1.6].find(p => !G.some(b => b.post === p)); this.go(a, 'door'); } } }
+    if ((this.guardT -= dt) < 0 && this.sky.out) { this.guardT = 1.5; const G = this.ants.filter(a => a.job === 'guard' || a.state === 'guard'); if (G.length < 2 && !this.foes.list.length) { const a = this.ants.find(a => a.caste === 'soldier' && a.layer === 'nest' && a.job !== 'out' && !a.brood && a.load === null && !(a.rest > this.time)); if (a) { a.job = 'guard'; a.post = [-2.75, -.45, -1.6].find(p => !G.some(b => b.post === p)); this.go(a, 'door'); } } }
   }
   /** Kiến lính đầu tiên ra tới mặt đất để chặn kẻ địch F. */
   meet(a, F) { if (a.caste === 'soldier' && !F.met) { F.met = true; this.on('meet', F); } }
@@ -173,7 +246,7 @@ export class Colony {
   go(a, room) {
     let near = a.room; if (!near) { let b = 1e9; for (const n in NODES) { const d = Math.hypot(a.x - NODES[n][0], a.y - NODES[n][1]); if (d < b) { b = d; near = n; } } }
     a.path = route(near, room).slice(near === a.room && a.room !== room ? 1 : 0).map(n => [...NODES[n]]); a.dest = room; a.room = null; a.state = 'walk';
-    if (room !== 'door') { a.path.pop(); a.path.push(this.spot(room)); }
+    if (room !== 'door') { a.path.pop(); a.path.push(this.huddle ? this.nook(a) : this.spot(room)); }
   }
   turnTo(a, th, rate, dt) { const d = wrap(th - a.th); a.th += Math.max(-rate * dt, Math.min(rate * dt, d)); return Math.abs(d); }
 
@@ -190,19 +263,22 @@ export class Colony {
     } else { // ở trong phòng
       a.wait -= dt; a.feel = a.state === 'share' ? .9 : a.busy ? .6 : .08; a.groom = a.state === 'idle' && Math.sin(a.t * .6 + a.id * 2) > .75;
       if (a.sub) { const dx = a.sub[0] - a.x, dy = a.sub[1] - a.y, L = Math.hypot(dx, dy); if (L < .2) a.sub = null; else { this.turnTo(a, Math.atan2(dy, dx), 5, dt); a.x += Math.cos(a.th) * 1.3 * dt; a.y += Math.sin(a.th) * 1.3 * dt; } a.groom = false; }
+      if (this.huddle && a.room === 'r_queen') { const q = this.queen; this.turnTo(a, Math.atan2(q.y - a.y, q.x + 1 - a.x), 1.5, dt); a.groom = false; a.feel = .05; a.sub = null; if (a.wait < 0) { a.state = 'idle'; a.wait = rnd(1, 3); if (Math.hypot(a.x - q.x, a.y - q.y) > 6.5) this.go(a, 'r_queen'); } this.poseNest(a); return; }
       if (a.wait < 0) {
         if (a.state === 'share') { a.state = 'idle'; a.job = null; }
+        if (!this.rooms.includes(a.room)) { this.go(a, pick(this.rooms)); a.wait = rnd(5, 14); this.poseNest(a); return; }
         if (!a.sub && a.room && Math.random() < .6) { a.sub = this.spot(a.room); a.wait = rnd(2, 6); a.busy = a.room === 'r_nursery' || a.room === 'r_queen'; }
-        else { const egg = this.brood.find(b => b.fresh && !b.held); if (egg && a.room === 'r_queen') { egg.held = a; a.brood = egg; egg.fresh = false; this.go(a, 'r_nursery'); } else { this.go(a, pick(['r_store', 'r_rest', 'r_nursery', 'r_nursery', 'r_queen', 'r_queen', 'r_trash'])); } a.wait = rnd(5, 14); }
+        else { const egg = this.brood.find(b => b.fresh && !b.held); if (egg && a.room === 'r_queen') { egg.held = a; a.brood = egg; egg.fresh = false; this.go(a, this.babyAt); } else this.go(a, pick(this.rooms)); a.wait = rnd(5, 14); }
       }
     }
     this.poseNest(a);
   }
   arrive(a) {
     a.room = a.dest;
+    if (a.fetch) { const b = a.fetch; a.fetch = null; b.nurse = null; a.job = null; if (this.brood.includes(b) && !b.held && b.room !== this.babyAt) { b.held = a; a.brood = b; this.go(a, this.babyAt); return; } }
     if (a.dest === 'door') { a.layer = 'out'; a.p = 0; if (a.job !== 'guard') a.post = undefined; a.job = null; a.room = null; return; }
     if (a.load !== null) { this.gain(a.load, a.good); a.load = null; }
-    if (a.brood) { const b = a.brood, n = this.brood.filter(q => q.k === 'egg' && !q.held).length, R = ROOMS.r_nursery; b.x = R.x - 3.1 + (n % 5 - 2) * .42; b.y = R.y - .35 + (Math.floor(n / 5) - .6) * .5; b.held = null; a.brood = null; }
+    if (a.brood) { const b = a.brood; b.held = a.brood = null; this.lay(b, COT[a.dest] ? a.dest : 'r_nursery'); }
     a.job = null; a.state = a.belly > .3 ? 'share' : 'idle'; a.wait = a.state === 'share' ? 5 : rnd(2, 8);
     if (a.state === 'share') { const o = this.ants.find(b => b !== a && b.room === a.room && b.state === 'idle' && b.caste !== 'queen'); if (o) { const t = Math.atan2(o.y - a.y, o.x - a.x); a.th = t; o.th = t + Math.PI; o.sub = null; o.state = 'share'; o.wait = 5; o.x = a.x + Math.cos(t) * 1.55; o.y = a.y + Math.sin(t) * 1.55; } this.gain(null, a.good); }
   }
@@ -216,8 +292,8 @@ export class Colony {
     a.fwd.set(2 * u * (p1[0] - p0[0]) + 2 * t * (p2[0] - p1[0]), 2 * u * (p1[1] - p0[1]) + 2 * t * (p2[1] - p1[1]), 2 * u * (p1[2] - p0[2]) + 2 * t * (p2[2] - p1[2])).normalize(); if (a.layer === 'out') a.fwd.negate();
     a.up.set(u * .5, u, t * 1.2 + .05).normalize(); a.feel = .4;
     if (a.p >= 1) {
-      if (a.layer === 'in') { a.rush = false; a.foe = null; a.layer = 'nest'; a.x = HX; a.y = -1.6; a.th = -Math.PI / 2; a.room = null; a.job = 'in'; this.go(a, a.load !== null ? 'r_store' : a.belly > .3 ? pick(['r_queen', 'r_nursery', 'r_rest']) : pick(['r_rest', 'r_store'])); }
-      else { a.layer = 'top'; a.x = p0[0]; a.z = p0[2]; a.th = a.target ? Math.atan2(a.target.z - a.z, a.target.x - a.x) : rnd(-2.9, -.2); a.state = a.target ? 'follow' : 'wander'; a.patience = rnd(25, 60); a.ignore = {}; a.rush = false; if (a.foe && !a.foe.gone && !a.foe.won) { a.state = a.foe.pit ? 'pull' : 'charge'; if (!a.foe.pit) this.meet(a, a.foe); } else if (a.foe) { a.foe = null; a.patience = 8; } else if (a.post !== undefined) { a.state = 'guard'; a.wait = rnd(45, 80); } }
+      if (a.layer === 'in') { a.rush = false; a.foe = null; a.layer = 'nest'; a.x = HX; a.y = -1.6; a.th = -Math.PI / 2; a.room = null; a.job = 'in'; this.go(a, a.load !== null ? 'r_store' : this.sky !== CALM ? pick(this.rooms) : a.belly > .3 ? pick(['r_queen', 'r_nursery', 'r_rest']) : pick(['r_rest', 'r_store'])); }
+      else { a.layer = 'top'; a.x = p0[0]; a.z = p0[2]; a.th = a.target ? Math.atan2(a.target.z - a.z, a.target.x - a.x) : rnd(-2.9, -.2); a.state = a.target ? 'follow' : 'wander'; a.patience = rnd(25, 60); a.ignore = {}; a.rush = false; if (a.foe && !a.foe.gone && !a.foe.won) { a.state = a.foe.pit ? 'pull' : 'charge'; if (!a.foe.pit) this.meet(a, a.foe); } else if (a.foe) { a.foe = null; a.patience = 8; } else if (a.post !== undefined) { a.state = 'guard'; a.wait = rnd(45, 80); } else if (a.clod !== undefined) a.state = 'soil'; }
     }
   }
 
@@ -245,7 +321,10 @@ export class Colony {
       case 'guard': { // kiến lính đứng canh quanh miệng tổ, thỉnh thoảng đổi chỗ
         const p = a.post + Math.sin(a.t * .13 + a.id) * .35, gx = HX + Math.cos(p) * 3.1, gz = HZ + Math.sin(p) * 3.1, L = Math.hypot(gx - a.x, gz - a.z); a.wait -= dt; if (L > .7) { want = Math.atan2(gz - a.z, gx - a.x); sp = 1.7; } else { sp = 0; this.turnTo(a, p + Math.sin(a.t * .4 + a.id) * .6, 1.6, dt); a.feel = .55 + .3 * Math.sin(a.t * .7); }
         if (a.wait < 0) { a.state = 'home'; a.lay = false; a.target = null; a.post = undefined; a.rest = this.time + 25; } break; }
+      case 'soil': { // tha viên đất tới chỗ, đặt xuống rồi quay vào tổ
+        const [x, z] = this.clodSpot(a.clod), L = Math.hypot(x - a.x, z - a.z); want = Math.atan2(z - a.z, x - a.x); sp = 2.8; rate = 9; if (L < .75 || (a.toil = (a.toil || 0) + dt) > 4) { a.toil = 0; this.putClod(a); } break; }
       case 'wander': {
+        if (!this.sky.out && !(a.linger > this.time)) { a.state = this.skyId === 'w_rain' && a.id % 2 ? 'alarm' : 'home'; a.lay = false; a.target = a.foe = null; break; }
         a.patience -= dt; a.turn = (a.turn || 0) + rnd(-9, 9) * dt; a.turn *= 1 - dt * 1.5; a.th += a.turn * dt; sp = 2.1 * (.75 + .35 * Math.sin(a.t * .9 + a.id)); if (Math.sin(a.t * .5 + a.id * 3) > .93) { sp = 0; a.groom = a.id % 2 === 0; a.feel = .7; }
         if (a.patience < 0) { a.state = 'home'; a.lay = false; a.target = null; }
         for (const g of this.foods) { if (g.state === 'falling' || g.state === 'moving' || g.state === 'held' || g.scrap || a.ignore[g.uid]) continue; const d = Math.hypot(g.x - a.x, g.z - a.z); const reach = g.d.kind === 'avoid' && g.seen ? g.r + 1.9 : g.smell; if (d < reach && Math.random() < dt * (g.d.kind === 'avoid' && g.seen ? 9 : 1.1)) { if (g.d.kind === 'carry' && g.slots.length >= g.need + 1) continue; a.target = g; a.state = 'approach'; a.ang = rnd(6.28); break; } }
@@ -273,7 +352,7 @@ export class Colony {
         if (f.state === 'moving') a.back = Math.cos(a.th - f.dir) < 0; else { a.wait = (a.wait || 0) + dt; a.lift = Math.sin(a.t * 9) * .01; } break; }
       case 'home': {
         const D = Math.hypot(HX + 1.5 - a.x, HZ - 1 - a.z); let tx = HX + 1.5, tz = HZ - 1; if (a.lay && f && !f.gone) { const L = Math.hypot(f.x - HX, f.z - HZ), k = Math.min(1, D / L), dx = tx - a.x, dz = tz - a.z, n = -Math.sin(k * Math.PI) * f.bend * .5 + a.lane; const w = Math.min(1, D / 4); tx += -(dz / D) * n * w; tz += (dx / D) * n * w; }
-        want = Math.atan2(tz - a.z, tx - a.x); sp = a.load !== null ? 2.4 : 2.9; a.feel = .25;
+        want = Math.atan2(tz - a.z, tx - a.x); sp = a.load !== null ? 2.4 : this.sky.run || 2.9; a.feel = .25;
         if (a.lay) { a.dot = (a.dot || 0) - dt; a.tilt += (.2 - a.tilt) * dt * 4; if (a.dot < 0) { a.dot = .2; this.trailDots.push({ x: a.x - Math.cos(a.th) * .7, z: a.z - Math.sin(a.th) * .7, t: 1 }); if (this.trailDots.length > 690) this.trailDots.shift(); } }
         if (D < .55) { if (a.lay && f) this.recruit(f, a); a.layer = 'in'; a.p = 0; a.tilt = 0; a.target = null; a.lay = false; } break; }
     }
@@ -288,6 +367,8 @@ export class Colony {
       if (a.x > 20) ax -= (a.x - 20) * 2; if (a.x < -20) ax -= (a.x + 20) * 2; if (a.z > 7.3) az -= (a.z - 7.3) * 3; if (a.z < -6.8) az -= (a.z + 6.8) * 3;
       if (ax || az) want = Math.atan2(Math.sin(th0) + az, Math.cos(th0) + ax);
       if (want !== null && !a.back) { const off = this.turnTo(a, want, rate, dt); sp *= Math.max(.3, 1 - off * .4); }
+      if (this.gust > .02) { // gió giật: kiến thợ nhẹ thì bám đất, bị đẩy lệch đi, thỉnh thoảng lăn một vòng; kiến lính vững hơn
+        const g = this.gust * (a.state === 'soil' ? .4 : 1), big = a.caste === 'soldier'; sp *= 1 - g * (big ? .3 : .88); if (!big) { a.x += g * dt * .8; a.lift = -.035 * g; if (g > .9 && Math.random() < dt * .1) Object.assign(a, { state: 'flung', vx: 3.2, vz: rnd(-.6, .6), vy: 2.6, air: .05, load: null, target: null, again: null, clod: undefined }); } }
       if (a.pause > 0) { a.pause -= dt; sp = 0; a.feel = 1; } void cx; void cz;
       a.x += Math.cos(a.th) * sp * dt; a.z += Math.sin(a.th) * sp * dt; a.x = Math.max(-21, Math.min(21, a.x)); a.z = Math.max(-8, Math.min(8, a.z));
     }
@@ -335,9 +416,9 @@ export class Colony {
     this.queen.layT -= dt; if (this.laying > 0) this.laying -= dt;
     if (this.queen.layT < 0) { this.queen.layT = rnd(22, 34); if (this.sweet > 0 && this.brood.filter(b => b.k === 'egg').length < 14 && this.ants.length < MAX_ANTS) { this.sweet--; this.laying = 2.5; const q = this.queen; this.addBrood('egg', 0, [q.x - Math.cos(q.th) * 3.6, q.y - Math.sin(q.th) * 3.6 - .1]); } }
     const L = { egg: 70, larva: 85, pupa: 65 };
-    for (const b of [...this.brood]) { if (b.fresh || b.held) continue; if (b.k === 'larva' && this.protein <= 0) continue; b.t += dt; if (b.t < L[b.k]) continue;
-      if (b.k === 'pupa') { this.brood.splice(this.brood.indexOf(b), 1); if (this.ants.length < MAX_ANTS) { const a = this.spawn(this.threat > 0 ? (this.threat--, 'soldier') : this.born % 6 === 5 ? 'soldier' : 'worker'); a.x = b.x; a.y = b.y; a.room = 'r_nursery'; a.wait = 6; a.tint = 0xffe2b8; a.young = 60; this.born++; this.on('born', a); } }
-      else { const k = b.k === 'egg' ? 'larva' : 'pupa'; if (k === 'larva') this.protein--; this.brood.splice(this.brood.indexOf(b), 1); this.addBrood(k); } }
+    for (const b of [...this.brood]) { if (b.fresh || b.held) continue; if (b.k === 'larva' && this.protein <= 0) continue; b.t += dt * this.sky.grow; if (b.t < L[b.k]) continue;
+      if (b.k === 'pupa') { this.brood.splice(this.brood.indexOf(b), 1); if (this.ants.length < MAX_ANTS) { const a = this.spawn(this.threat > 0 ? (this.threat--, 'soldier') : this.born % 6 === 5 ? 'soldier' : 'worker'); a.x = b.x; a.y = b.y; a.room = b.room; a.wait = 6; a.tint = 0xffe2b8; a.young = 60; this.born++; this.on('born', a); } }
+      else { b.k = b.k === 'egg' ? 'larva' : 'pupa'; b.t = 0; if (b.k === 'larva') this.protein--; this.lay(b, b.room); } }
     for (const a of this.ants) if (a.young) { a.young -= dt; if (a.young <= 0) { a.young = 0; a.tint = undefined; } }
     this.brewT -= dt; if (this.brewT < 0) { this.brewT = .05; this.drawBrood(); }
   }

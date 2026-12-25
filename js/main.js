@@ -12,7 +12,8 @@ import { FOES, foeOf, makeFoe, showcase } from './foes.js';
 import * as A from './audio.js';
 import { Stage } from './stage.js';
 import { makeLearn, $, el, ico, pic } from './learn.js';
-import { makeNote, makeTale } from './tale.js';
+import { makeNote, makeTale, makeFlags, SKIES } from './tale.js';
+import { makeWeather, makeForecast } from './weather.js';
 import * as store from './store.js';
 
 await ready;
@@ -95,7 +96,7 @@ function watch(ms) {
 }
 function free() { // vùng trống không bị nút che
   const r = { x: 0, y: $('#bar').offsetHeight, w: W0, h: H0 - $('#bar').offsetHeight }, n = $('#nav').getBoundingClientRect(); if (n.width < W0 * .5) { r.x = n.right; r.w = W0 - n.right; } else r.h = n.top - r.y;
-  const low = ['#tray', '#castes'].map(s => $(s)).find(e => e.offsetHeight); if (low) r.h = low.getBoundingClientRect().top - r.y;
+  const low = ['#tray', '#castes', '#skies'].map(s => $(s)).find(e => e.offsetHeight); if (low) r.h = low.getBoundingClientRect().top - r.y;
   if (note.open) { const b = $('#note').getBoundingClientRect(); if (b.top > H0 / 2) r.h = Math.min(r.h, b.top - r.y); else { r.h -= b.bottom + 6 - r.y; r.y = b.bottom + 6; } }
   if (['letters', 'blend', 'story', 'song', 'tone'].includes(mode)) { const s = $('#screen'); let t = r.y + r.h; for (const q of s.querySelectorAll('.wordcard,.steps,.strip,.shelf.row,.karaoke,.reader,.askbtn')) if (!q.closest('.head')) t = Math.min(t, q.getBoundingClientRect().top); let hb = 0; for (const q of s.querySelectorAll('.head')) hb = Math.max(hb, q.getBoundingClientRect().bottom - r.y); r.h = Math.max(110, t - r.y - hb - 6); r.y += hb; }
   return r;
@@ -109,14 +110,17 @@ function aim() { // đặt máy quay theo màn
     if (H0 < 560 && W0 > H0) { const w = Math.round(b.w * .42); desc.style.maxWidth = w + 'px'; desc.style.left = (b.x + w / 2 + 6) + 'px'; b.x += w + 10; b.w -= w + 10; } // điện thoại nằm ngang: lời giới thiệu ở bên trái, kiến ở bên phải
     else b.h = Math.max(150, b.h - desc.offsetHeight - 12); }
   if (mode === 'nest' || storyScene === 'nest') { const q = storyScene === 'nest', tall = b.h > b.w * 1.05; rig.gx = q ? 1 : tall ? -.8 : 0; rig.gy = q ? -15.6 : -11.6; rig.gz = 8.5; rig.gd = q ? px(30, 12) : px(tall ? 34 : 44, 25.5); rig.gyaw = 0; rig.gpitch = .02; }
+  else if (mode === 'weather') { // mặt đất, trong tổ, chỗ kiến chúa trẻ đào tổ, hoặc toàn cảnh
+    const k = sky.k, tall = b.h > b.w * 1.05, S = k === 'a' ? [tall ? -1 : 0, .4, 1.2, tall ? 25 : 37, tall ? 22 : 15.5, .06, sky.id === 'w_after' ? .4 : .56] : k === 'b' ? [tall ? -.8 : 0, -10.1, 8.5, tall ? 35 : 44, 28.6, 0, .05] : k === 'c' ? [10.3, .5, 2.6, tall ? 11 : 15, tall ? 13 : 8, .12, .5] : [0, tall ? -9 : -8.6, 4, tall ? 47 : 50, 36, .16, .22];
+    [rig.gx, rig.gy, rig.gz] = S; rig.gd = px(S[3], S[4]); rig.gyaw = S[5]; rig.gpitch = S[6]; }
   else { const s = storyScene, tall = b.h > b.w * 1.05; rig.gx = s ? 1 : tall ? -1.5 : 0; rig.gy = 0; rig.gz = s ? 4 : .4; rig.gd = s ? px(20, 10) : px(tall ? 24 : 40, tall ? 21 : 15.5); rig.gyaw = s ? 0 : tall ? .12 : .16; rig.gpitch = s ? .72 : .9; }
 }
 function go(m) {
-  shadowDue = true; gov.skip = Math.max(gov.skip, 30); mode = m; follow = null; $('#follow').hidden = true; tale.leave(); learn.clear(); storyScene = null; rig.zoom = 1; rig.px = rig.py = 0; document.body.dataset.mode = m; $('#screen').className = ''; tag(null);
+  shadowDue = true; gov.skip = Math.max(gov.skip, 30); mode = m; follow = null; $('#follow').hidden = true; tale.leave(); sky.leave(); learn.clear(); storyScene = null; rig.zoom = 1; rig.px = rig.py = 0; document.body.dataset.mode = m; $('#screen').className = ''; tag(null);
   for (const b of $('#nav').children) { const on = b.dataset.m === m; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'auto' : 'smooth' }); } else b.removeAttribute('aria-current'); }
-  $('#tray').hidden = m !== 'feed'; $('#castes').hidden = m !== 'model'; $('#tools').hidden = m !== 'feed'; view = { feed: 'world', nest: 'world', model: 'lab', story: 'world' }[m] || 'stage'; desc.hidden = m !== 'nest' && m !== 'model'; if (m === 'nest') describe('hint', true); pinsFor(m);
+  $('#tray').hidden = m !== 'feed'; $('#castes').hidden = m !== 'model'; $('#skies').hidden = m !== 'weather'; $('#tools').hidden = m !== 'feed'; view = { feed: 'world', nest: 'world', weather: 'world', model: 'lab', story: 'world' }[m] || 'stage'; if (view !== 'world') wx.off(); desc.hidden = m !== 'nest' && m !== 'model'; if (m === 'nest') describe('hint', true); pinsFor(m);
   if (m === 'letters') learn.letters(); if (m === 'blend') learn.blend(); if (m === 'tone') learn.tones(); if (m === 'story') learn.stories(); if (m === 'song') learn.songs();
-  if (m === 'model') { setKind(labKind, true); } const pr = { feed: 'feed', nest: 'nest', model: 'model' }[m]; if (pr && !app.told[pr]) { app.told[pr] = 1; A.later(app.langs().map(l => `${l}_say_${pr}`)); } if (m === 'feed') tale.back(); aim();
+  if (m === 'model') { setKind(labKind, true); } const pr = { feed: 'feed', nest: 'nest', model: 'model' }[m]; if (pr && !app.told[pr]) { app.told[pr] = 1; A.later(app.langs().map(l => `${l}_say_${pr}`)); } if (m === 'feed') tale.back(); if (m === 'weather') sky.enter(); aim();
 }
 // ---------- Thẻ chữ ở trên ----------
 let tagT = 0;
@@ -151,7 +155,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 // ---------- Khay thức ăn ----------
 const thumbs = {};
 const note = makeNote({ langs: app.langs, thumbs, resized: () => started && aim() });
-const tale = makeTale({ langs: app.langs, colony, here: () => started && mode === 'feed', info: id => [info[id][1], info[id][2]], area: () => ({ ...rig.box, w: rig.box.w - 62 }), project: (p, up) => { tmp.set(p.x, p.y + up, p.z); const D = tmp.distanceTo(cam.position); tmp.project(cam); return tmp.z > 1 ? null : [(tmp.x + 1) / 2 * W0, (1 - tmp.y) / 2 * H0, H0 / 2 / Math.tan(cam.fov * Math.PI / 360) / D]; } }, note);
+const flags = makeFlags({ langs: app.langs, area: () => ({ ...rig.box, w: rig.box.w - (mode === 'feed' ? 62 : 0) }), project: (p, up) => { tmp.set(p.x, p.y + up, p.z); const D = tmp.distanceTo(cam.position); tmp.project(cam); return tmp.z > 1 ? null : [(tmp.x + 1) / 2 * W0, (1 - tmp.y) / 2 * H0, H0 / 2 / Math.tan(cam.fov * Math.PI / 360) / D]; } });
+const wx = makeWeather({ scene: world, W, colony, renderer, cam, low: () => q > 2 }), sky = makeForecast({ langs: app.langs, note, flags, colony, wx, box: $('#skies'), small: () => H0 < 560 && W0 > H0, aim: () => { shadowDue = true; rig.zoom = 1; rig.px = rig.py = 0; aim(); }, earn: id => earn('sky', id) });
+const tale = makeTale({ langs: app.langs, colony, flags, here: () => started && mode === 'feed', info: id => [info[id][1], info[id][2]] }, note);
 /** Chụp ảnh nhỏ của một vật 3D để làm nút. Đèn giống hệt đèn ngoài vườn (bóng không với tới), để chất liệu dựng ở đây dùng lại được khi vật ra sân, không phải dựng lần hai. */
 function shots(list) {
   const s = new THREE.Scene(); s.environment = env; s.add(new THREE.HemisphereLight(0xffffff, 0xb08a60, 1.1)); const d = new THREE.DirectionalLight(0xfff0d2, 2.6); d.position.set(-3, 6, 4); s.add(d); const c = new THREE.PerspectiveCamera(28, 1, .1, 40), n = 176; d.castShadow = QUAL[q].shadow > 0; d.shadow.mapSize.set(16, 16); d.shadow.camera.far = 1; renderer.setPixelRatio(1); renderer.setSize(n, n, false); renderer.setClearColor(0, 0);
@@ -231,7 +237,7 @@ function describe(k, force) { if (!DESC[k] || (desc.dataset.k === k && !force)) 
   const t = el('span'); t.textContent = vi ? `Dài ${num(s.mm[0])} đến ${num(s.mm[1])} mm (mỗi hạt gạo khoảng 7 mm). ${s.where[0]}.` : `${s.mm[0]} to ${s.mm[1]} mm long (a rice grain is about 7 mm). ${s.where[1]}.`; box.append(t); desc.append(box); }
 const wallP = new THREE.Plane(new THREE.Vector3(0, 0, 1), -WALL), hit = new THREE.Vector3();
 function nestAt(x, y) {
-  let best = null, bd = 20; for (const a of colony.ants) if (a.layer === 'nest') { tmp.copy(a.pos).project(cam); const d = Math.hypot((tmp.x + 1) / 2 * W0 - x, (1 - tmp.y) / 2 * H0 - y) / (a.caste === 'queen' ? 2.2 : 1); if (d < bd) { bd = d; best = a; } } if (best) return 'k_' + best.caste;
+  let best = null, bd = 20; for (const a of colony.ants) if ((mode === 'weather' && sky.k === 'a') === (a.layer !== 'nest')) { tmp.copy(a.pos).project(cam); const d = Math.hypot((tmp.x + 1) / 2 * W0 - x, (1 - tmp.y) / 2 * H0 - y) / (a.caste === 'queen' ? 2.2 : 1); if (d < bd) { bd = d; best = a; } } if (best) return 'k_' + best.caste;
   if (!cast(x, y, cam).ray.intersectPlane(wallP, hit)) return 'top'; for (const b of colony.brood) if (Math.hypot(b.x - hit.x, b.y - hit.y) < .45) return 'k_' + b.k;
   return hit.y > ground(hit.x, TANK.zf) - .1 ? 'top' : placeAt(hit.x, hit.y);
 }
@@ -254,7 +260,7 @@ function zoom(k) { if (view === 'lab') labZoom = Math.max(.35, Math.min(1.5, lab
 function pan(dx, dy) { if (view !== 'world' || follow) return; const k = rig.d * 2 * Math.tan(cam.fov * Math.PI / 360) / H0; rig.px -= dx * k; rig.py += dy * k; clampPan(); }
 function clampPan() { const m = Math.max(0, 1 - rig.zoom), t = innerHeight > innerWidth ? 9 : 0; rig.px = Math.max(-21 * m - t, Math.min(21 * m + t, rig.px)); rig.py = Math.max(-12 * m, Math.min(11 * m, rig.py)); }
 function tapAt(x, y) {
-  if (view !== 'world' || mode === 'story') return; if (mode === 'nest') describe(nestAt(x, y)); let best = null, bd = 30; for (const a of colony.ants) { tmp.copy(a.pos).project(cam); const d = Math.hypot((tmp.x + 1) / 2 * W0 - x, (1 - tmp.y) / 2 * H0 - y); if (d < bd && (mode === 'nest') === (a.layer === 'nest')) { bd = d; best = a; } }
+  if (view !== 'world' || mode === 'story') return; if (mode === 'weather') { if (A.speaking()) return; const k = nestAt(x, y), i = info[k]; if (i && (sky.k !== 'a' || k[0] === 'k')) { A.sfx.tap(); name('i', k, i[1], i[2]); } return; } if (mode === 'nest') describe(nestAt(x, y)); let best = null, bd = 30; for (const a of colony.ants) { tmp.copy(a.pos).project(cam); const d = Math.hypot((tmp.x + 1) / 2 * W0 - x, (1 - tmp.y) / 2 * H0 - y); if (d < bd && (mode === 'nest') === (a.layer === 'nest')) { bd = d; best = a; } }
   if (mode === 'feed') { const e = colony.foes.pick((p, up) => { tmp.copy(p); tmp.y += up * .5; const D = tmp.distanceTo(cam.position); tmp.project(cam); return [(tmp.x + 1) / 2 * W0, (1 - tmp.y) / 2 * H0, up * H0 / 2 / Math.tan(cam.fov * Math.PI / 360) / D]; }, x, y); if (e) { A.sfx.tap(); colony.foes.shoo(e); name('i', e.id, e.d.vi, e.d.en, true); return; } }
   const f = foodAt(x, y); if (f) { colony.poke(f); name('f', f.id, f.d.vi, f.d.en, true); return; }
   if (best && bd < (mode === 'feed' ? 20 : 30)) { follow = best; $('#follow').hidden = false; const k = 'k_' + best.caste; A.sfx.tap(); name('i', k, info[k][1], info[k][2]); return; } if (mode === 'feed') dropAt(x, y);
@@ -264,7 +270,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && follow) $('#unfollo
 
 // ---------- Thanh trên ----------
 function lang(l) { state.lang = l; for (const b of $('#lang').children) { b.classList.toggle('on', b.dataset.l === l); b.setAttribute('aria-pressed', b.dataset.l === l); } document.documentElement.lang = l === 'en' ? 'en' : 'vi'; for (const b of $('#nav').children) b.lastElementChild.textContent = l === 'en' ? b.dataset.en : b.dataset.vi; $('#nav [data-m=tone]').hidden = l === 'en'; $('#unfollow span').textContent = L2('Về sân kiến', 'Back'); }
-for (const b of $('#lang').children) b.onclick = () => { A.unlock(); A.sfx.tap(); lang(b.dataset.l); app.told = {}; tray(); castes(); if (started) { go(mode === 'tone' && state.lang === 'en' ? 'blend' : mode); persist(); } };
+for (const b of $('#lang').children) b.onclick = () => { A.unlock(); A.sfx.tap(); lang(b.dataset.l); app.told = {}; tray(); castes(); if (started) { const id = sky.id; go(mode === 'tone' && state.lang === 'en' ? 'blend' : mode); if (id) sky.play(id); persist(); } };
 function soundBtn() { $('#sound').innerHTML = ico(state.sound ? 'ear' : 'mute'); $('#sound').setAttribute('aria-label', state.sound ? 'Tắt tiếng' : 'Bật tiếng'); }
 $('#sound').onclick = () => { state.sound = !state.sound; A.setSound(state.sound); soundBtn(); persist(); };
 for (const b of $('#nav').children) { const p = b.dataset.p; if (p) b.prepend(pic(p)); b.onclick = () => { A.unlock(); A.sfx.tap(); go(b.dataset.m); }; }
@@ -272,7 +278,7 @@ pwa($('#report')); const dlg = $('#parents'); $('#adult').onclick = () => { repo
 function gfxUI() { const m = gfx.m || 'auto'; for (const b of $('#gfx').children) { const on = b.dataset.g === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } $('#gfxnote').textContent = m === 'auto' ? `App tự chọn mức hình theo sức máy, hiện ở mức ${5 - q} trên 4. Nếu vẫn thấy giật, hãy chọn Nhẹ nhất.` : m === 'best' ? 'Hình nét nhất, hợp với máy mạnh. Nếu thấy giật, hãy chọn Tự động.' : 'Hình mờ hơn và không có bóng đổ, đổi lại chạy mượt trên máy yếu.'; }
 for (const b of $('#gfx').children) b.onclick = () => { A.sfx.tap(); gfx.m = b.dataset.g; Object.assign(gov, { n: 0, sum: 0, slow: 0, skip: 60, ref: null, off: false, good: 0, probe: -1 }); setQ(gfx.m === 'best' ? 0 : gfx.m === 'fast' ? 4 : Math.max(1, gfx.q ?? 1), true); gfxUI(); }; $('#close').onclick = () => dlg.close(); dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 function report() {
-  const n = p => Object.keys(state.seen).filter(k => k.startsWith(p)).length, rows = [['Chữ tiếng Việt đã nghe', n('letter:vi'), LETTERS_VI.length], ['Chữ tiếng Anh đã nghe', n('letter:en'), LETTERS_EN.length], ['Tiếng Việt đã nối vần', n('blend:vi'), WORDS.length], ['Từ tiếng Anh đã ghép', n('blend:en'), BLEND_EN.flat().length], ['Truyện đã đọc hết', n('story:'), STORIES.length], ['Món đã cho kiến thử', n('food:'), FOODS.length], ['Loài kiến đã xem', n('species:'), SPECIES.length], ['Thiên địch đã gặp', n('foe:'), FOES.length]];
+  const n = p => Object.keys(state.seen).filter(k => k.startsWith(p)).length, rows = [['Chữ tiếng Việt đã nghe', n('letter:vi'), LETTERS_VI.length], ['Chữ tiếng Anh đã nghe', n('letter:en'), LETTERS_EN.length], ['Tiếng Việt đã nối vần', n('blend:vi'), WORDS.length], ['Từ tiếng Anh đã ghép', n('blend:en'), BLEND_EN.flat().length], ['Truyện đã đọc hết', n('story:'), STORIES.length], ['Món đã cho kiến thử', n('food:'), FOODS.length], ['Loài kiến đã xem', n('species:'), SPECIES.length], ['Thiên địch đã gặp', n('foe:'), FOES.length], ['Kiểu thời tiết đã xem', n('sky:'), SKIES.length]];
   $('#report').textContent = ''; for (const [t, a, b] of rows) { const r = el('div', 'row'); const s = el('span'); s.textContent = t; const m = el('span', 'meter'); m.style.setProperty('--p', Math.min(100, a / b * 100) + '%'); const c = el('b'); c.textContent = `${a}/${b}`; r.append(s, m, c); $('#report').append(r); }
   $('#colony').textContent = `Đàn có ${colony.ants.length} con kiến, trong đó có ${colony.soldiers()} kiến lính, ${colony.brood.length} em bé kiến, đã nở thêm ${colony.born} con.`; $('#reset').textContent = 'Nuôi đàn kiến mới'; $('#reset').dataset.sure = '';
 }
@@ -287,14 +293,14 @@ function frame(t) {
 }
 function tick(dt) {
   if (shadowDue || ++fno % QUAL[q].every === 0) { renderer.shadowMap.needsUpdate = true; shadowDue = false; }
-  colony.step(dt); tale.tick(dt); if (tagT > 0 && (tagT -= dt) <= 0 && mode !== 'model') tag(null); if (hint > 0) hint -= dt;
+  colony.step(dt); tale.tick(dt); if (view === 'world' && !wx.idle()) { wx.tick(dt, W0 / H0, mode === 'weather' && sky.k !== 'a' && sky.k !== 'c'); A.breathe(wx.loud()); } if (tagT > 0 && (tagT -= dt) <= 0 && mode !== 'model') tag(null); if (hint > 0) hint -= dt;
   const ring = $('#hint'); ring.hidden = !(mode === 'feed' && hint > 0 && !colony.foods.length);
   if (view === 'world') {
-    colony.draw(); W.focus(rig.x, rig.y, rig.z, rig.d * .36); W.lip.visible = mode === 'nest' || !started; const b = rig.box || (rig.box = free()), e = Math.min(1, dt * (calm ? 30 : 3.2)); let gx = rig.gx + rig.px, gy = rig.gy, gz = rig.gz, gd = rig.gd * rig.zoom, yaw = rig.gyaw, pit = rig.gpitch; if (mode === 'nest') gy += rig.py; else gz -= rig.py;
+    colony.draw(); W.focus(rig.x, rig.y, rig.z, rig.d * .36); W.lip.visible = mode === 'nest' || !started; const b = rig.box || (rig.box = free()), e = Math.min(1, dt * (calm ? 30 : 3.2)); let gx = rig.gx + rig.px, gy = rig.gy, gz = rig.gz, gd = rig.gd * rig.zoom, yaw = rig.gyaw, pit = rig.gpitch; const inside = mode === 'nest' || (mode === 'weather' && sky.k !== 'a' && sky.k !== 'c'); if (inside) gy += rig.py; else gz -= rig.py;
     { const at = mode === 'feed' && !follow && !calm && rig.zoom > .97 ? tale.look() : null, k = Math.min(1, dt * 1.7); if (at) { const m = rig.lk < .02 ? 1 : k; rig.lx += (at.x - rig.lx) * m; rig.lz += (at.z - rig.lz) * m; } rig.lk += ((at ? 1 : 0) - rig.lk) * k; if (rig.lk > .002) { gx += (rig.lx - gx) * (b.w > b.h ? .35 : .55) * rig.lk; gz += (rig.lz - gz) * .35 * rig.lk; gd *= 1 - .16 * rig.lk; } } // đang kể thì máy quay ngả nhẹ về phía con vật
     if (follow) { const s = follow.scale * CASTE[follow.caste].size; gx = follow.pos.x; gy = follow.pos.y + .2; gz = follow.pos.z; gd = 9 + s * 3.4; if (follow.layer === 'nest') { yaw = .22; pit = .3; } else { yaw = .3; pit = .5; } }
     const q = follow ? Math.min(1, dt * 6) : e; rig.x += (gx - rig.x) * q; rig.y += (gy - rig.y) * q; rig.z += (gz - rig.z) * q; rig.d += (gd - rig.d) * e; rig.yaw += (yaw - rig.yaw) * e; rig.pitch += (pit - rig.pitch) * e;
-    const cp = Math.cos(rig.pitch); cam.position.set(rig.x + Math.sin(rig.yaw) * cp * rig.d, rig.y + Math.sin(rig.pitch) * rig.d, rig.z + Math.cos(rig.yaw) * cp * rig.d); cam.lookAt(rig.x, rig.y, rig.z); { const ox = W0 / 2 - (b.x + b.w / 2), oy = H0 / 2 - (b.y + b.h / 2); if (rig.ox === null || calm) { rig.ox = ox; rig.oy = oy; } rig.ox += (ox - rig.ox) * e; rig.oy += (oy - rig.oy) * e; } cam.aspect = W0 / H0; cam.setViewOffset(W0, H0, rig.ox, rig.oy, W0, H0); cam.updateMatrixWorld(); if (mode === 'nest') placePins(cam); if (mode === 'feed') tale.flags(dt); renderer.render(world, cam);
+    const cp = Math.cos(rig.pitch); cam.position.set(rig.x + Math.sin(rig.yaw) * cp * rig.d, rig.y + Math.sin(rig.pitch) * rig.d, rig.z + Math.cos(rig.yaw) * cp * rig.d); cam.lookAt(rig.x, rig.y, rig.z); { const ox = W0 / 2 - (b.x + b.w / 2), oy = H0 / 2 - (b.y + b.h / 2); if (rig.ox === null || calm) { rig.ox = ox; rig.oy = oy; } rig.ox += (ox - rig.ox) * e; rig.oy += (oy - rig.oy) * e; } cam.aspect = W0 / H0; cam.setViewOffset(W0, H0, rig.ox, rig.oy, W0, H0); cam.updateMatrixWorld(); if (mode === 'nest') placePins(cam); if (mode === 'feed') tale.flags(dt); if (mode === 'weather') sky.tags(dt); renderer.render(world, cam);
   } else if (view === 'lab') {
     if (labSpin && !calm) labYaw += dt * .16; labAnt.t += dt; labAnt.gait += ((labWalk ? 1 : 0) - labAnt.gait) * Math.min(1, dt * 6); if (labWalk) labAnt.phase += dt * 1.1; labAnt.feel = .22; labAnt.pos.set(0, 0, 0); labCrew.begin(); if (PARTS[labKind]) labCrew.add(labAnt); labCrew.end(); { const e = extra.get(labKind); if (e?.crew) { e.crew.begin(); e.crew.add(labAnt); e.crew.end(); } else if (e?.foe) showcase(labKind, e.foe, labAnt.t, e.scale, labAnt.gait); } if (labKind === 'k_larva') labBrood.k_larva.rotation.y = Math.sin(labAnt.t * 1.3) * .12;
     const b = rig.box || free(), need = Math.max(2.75 / b.w, 1.75 / b.h) * H0, d = need / 2 / Math.tan(labCam.fov * Math.PI / 360) * labZoom, cp = Math.cos(labPitch); labCam.position.set(Math.sin(labYaw) * cp * d, .2 + Math.sin(labPitch) * d, Math.cos(labYaw) * cp * d); labCam.lookAt(0, .2, 0); labCam.aspect = W0 / H0; labCam.setViewOffset(W0, H0, W0 / 2 - (b.x + b.w / 2), H0 / 2 - (b.y + b.h / 2), W0, H0); labCam.updateMatrixWorld(); placePins(labCam); renderer.render(lab, labCam);
@@ -314,5 +320,5 @@ requestAnimationFrame(frame);
 const btn = $('#play'), open = () => { if (started) return; A.unlock(); started = true; document.body.classList.add('in'); $('#start').remove(); $('#nav').hidden = false; app.told.feed = 1; go('feed'); const w = app.langs(); A.say(w.flatMap(l => [`${l}_say_welcome`, 150]).concat(w.flatMap(l => [`${l}_say_feed`, 150]))); hint = 14; };
 A.loadVoices(p => { $('#load').style.setProperty('--p', Math.round(p * 100) + '%'); }).catch(() => { $('#load').textContent = 'Chưa tải được giọng đọc. App vẫn chạy, nhưng không có tiếng cô giáo. Tải lại trang để thử lần nữa.'; return 'quiet'; }).then(q => { btn.disabled = false; btn.onclick = open; if (q !== 'quiet') $('#load').hidden = true; });
 store.connect(state.savedAt, v => { Object.assign(state, { seen: v.seen || {}, seeds: v.seeds || 0 }); $('#seedn').textContent = state.seeds; if (!started && v.colony?.ants) { while (colony.ants.length < Math.min(60, v.colony.ants)) colony.spawn(colony.soldiers() < (v.colony.soldiers || Math.ceil(v.colony.ants / 6)) ? 'soldier' : 'worker'); if (v.colony.stores) { colony.stores = v.colony.stores; colony.drawStores(); } colony.born = v.colony.born || 0; $('#count').textContent = colony.ants.length; } });
-window.__app = { colony, tale, note, go, tick, rig, learn, stage, state, A, tapAt, choose, set follow(a) { follow = a; $('#follow').hidden = false; }, setKind, hold: () => hold, cam, gl: renderer, world, lab, gov, setQ, watch, gfx, q: () => q };
+window.__app = { colony, wx, sky, tale, note, go, tick, rig, learn, stage, state, A, tapAt, choose, set follow(a) { follow = a; $('#follow').hidden = false; }, setKind, hold: () => hold, cam, gl: renderer, world, lab, gov, setQ, watch, gfx, q: () => q };
 void DOOR; void WALL; void TANK; void ground; void FACTOR; void STRIDE;

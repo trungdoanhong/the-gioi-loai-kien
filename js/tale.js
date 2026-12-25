@@ -74,13 +74,13 @@ export function makeNote(app) {
   shut.setAttribute('aria-label', 'Đóng ghi chú'); body.append(face, lines); box.append(body, tabs, shut); let cur = null, tall = 0;
   const N = { onAgain: null, onShut: null, get open() { return !box.hidden; }, get step() { return cur; } };
   body.onclick = () => { A.sfx.tap(); (N.onAgain || N.read)(); }; shut.onclick = () => { A.sfx.tap(); N.onShut?.(); };
-  /** s: { pic: mã ảnh nhỏ hoặc phần tử, name: [vi, en], vi, en, clip, head: mã tiếng đọc tên }, list: các mục chuyển qua lại [{ vi, en, on, go }] */
+  /** s: { pic: mã ảnh nhỏ hoặc phần tử, name: [vi, en], vi, en, clip, head: mã tiếng đọc tên, fresh: tính lại chiều cao thẻ }, list: các mục chuyển qua lại [{ vi, en, on, go }] */
   N.show = (s, list = []) => {
     cur = s; face.textContent = lines.textContent = tabs.textContent = ''; let p = s.pic; if (typeof p === 'string') { const src = app.thumbs[p]; p = document.createElement('canvas'); p.width = p.height = 176; if (src) p.getContext('2d').drawImage(src, 0, 0); } if (p) face.append(p);
     for (const l of app.langs()) { const n = el('small', l); n.lang = l; n.textContent = cap(s.name[l === 'vi' ? 0 : 1]); face.append(n); }
     app.langs().forEach((l, i) => { const e = el('span', `ln ${l}${i ? '' : ' on'}`); e.lang = l; s[l].split(/\s+/).forEach((w, k) => { if (k) e.append(' '); const b = el('b', 'word'); b.textContent = w; e.append(b); }); lines.append(e); });
     for (const t of list) { const b = el('button', t.on ? 'on' : ''); b.textContent = app.langs()[0] === 'vi' ? t.vi : t.en; b.setAttribute('aria-pressed', !!t.on); b.onclick = () => { A.sfx.tap(); t.go(); }; tabs.append(b); } tabs.hidden = !list.length;
-    const was = box.hidden; box.hidden = false; document.body.classList.add('noted'); if (was) { tall = 0; box.style.minHeight = ''; } fit(was);
+    const was = box.hidden || !!s.fresh; box.hidden = false; document.body.classList.add('noted'); if (was) { tall = 0; box.style.minHeight = ''; } fit(was);
   };
   /** Thẻ chỉ cao thêm chứ không thấp đi giữa chừng, để sân kiến phía sau không nhấp nhô theo từng câu. */
   function fit(force) { const h = box.offsetHeight; if (!force && h <= tall + 1) return; tall = Math.max(tall, h); box.style.minHeight = tall + 'px'; document.body.style.setProperty('--note', tall + 'px'); app.resized(); }
@@ -99,13 +99,35 @@ export function makeNote(app) {
   return N;
 }
 
+// ---------- Nhãn có que chỉ, bám theo con vật hay một chỗ trong hình ----------
+/** app: { langs(), project(điểm, cao thêm) → [x, y, số điểm ảnh của một đơn vị dài] hoặc null, area(): vùng trống trên màn hình }
+ *  draw(want, dt): mỗi nhãn là { k: mã riêng, cls, text: [vi, en], p: điểm, r: độ to, y: cao thêm, is: đang được kể, like: chỗ đặt nên thử trước (số thứ tự trong SPOT) } */
+export function makeFlags(app) {
+  const flags = {}, layer = $('#flags'), stems = el('div'), tags = el('div'), F = {}; layer.append(stems, tags); const drop = k => { flags[k].remove(); flags[k].stem.remove(); delete flags[k]; }; F.clear = () => { for (const k in flags) drop(k); };
+  const SPOT = [[0, -1], [0, 1], [.75, -.8], [-.75, -.8], [1, 0], [-1, 0], [.75, .8], [-.75, .8], [0, -2], [0, 2]]; // các chỗ đặt nhãn quanh con vật, thử lần lượt
+  const over = (x, y, w, h, X, Y, W, H) => Math.max(0, Math.min(x + w / 2, X + W / 2) - Math.max(x - w / 2, X - W / 2)) * Math.max(0, Math.min(y + h / 2, Y + H / 2) - Math.max(y - h / 2, Y - H / 2)); // diện tích hai khung đè lên nhau
+  F.draw = (want, dt) => {
+    const R = app.area(), used = []; want.sort((a, b) => b.is - a.is); want.splice(R.w < 480 ? 3 : 5); // màn hẹp thì chỉ giữ ít nhãn, ưu tiên con đang được kể
+    for (const w of want) { const at = app.project(w.p, w.y); if (at && at[0] > R.x - 30 && at[0] < R.x + R.w + 60 && at[1] > R.y - 50 && at[1] < R.y + R.h + 40) { [w.x, w.v] = at; w.r *= at[2]; w.ok = true; } } for (const k in flags) if (!want.some(w => w.ok && w.k === k)) drop(k);
+    for (const w of want) if (w.ok) {
+      let b = flags[w.k]; if (!b) { b = flags[w.k] = el('span', 'flag ' + w.cls); const t = el('span', 'in'); for (const l of app.langs()) { const s = el('b', l); s.lang = l; s.textContent = w.text[l === 'vi' ? 0 : 1]; t.append(s); } b.append(t); tags.append(b); stems.append(b.stem = el('u')); b.w = b.offsetWidth; b.h = b.offsetHeight; b.at = 0; b.wait = 0; }
+      const { w: bw, h: bh } = b, place = ([u, v]) => [w.x + u * (w.r + bw / 2 + 7), w.v + Math.sign(v) * (Math.abs(v) > 1 ? w.r + bh * 1.5 + 18 : Math.abs(v) * (w.r + bh / 2 + 9))], fitX = x => Math.max(R.x + bw / 2 + 4, Math.min(R.x + R.w - bw / 2 - 4, x)), fitY = y => Math.max(R.y + bh / 2 + 3, Math.min(R.y + R.h - bh / 2 - 6, y));
+      if ((b.wait -= dt) <= 0) { // vài lần một giây mới tính lại chỗ đứng, chỗ cũ được ưu tiên
+        b.wait = .3; let best = 1e9; const old = b.at; SPOT.forEach((s, i) => { const [x, y] = place(s), X = fitX(x), Y = fitY(y); let c = (i === w.like ? -1 : i) * 9 - (b.dx !== undefined && i === old ? 45 : 0) + (Math.abs(x - X) + Math.abs(y - Y)) * 4; for (const o of used) c += over(X, Y, bw + 6, bh + 6, o.x, o.y, o.w, o.h) / (bw * bh) * 900; for (const o of want) if (o.ok) c += over(X, Y, bw, bh, o.x, o.v, o.r * 1.6, o.r * 1.6) / (bw * bh) * 260; if (c < best) { best = c; b.at = i; } }); }
+      const [gx, gy] = place(SPOT[b.at]), k = b.dx === undefined ? 1 : Math.min(1, dt * 6); b.dx = (b.dx ?? 0) + (gx - w.x - (b.dx ?? 0)) * k; b.dy = (b.dy ?? 0) + (gy - w.v - (b.dy ?? 0)) * k; const x = fitX(w.x + b.dx), y = fitY(w.v + b.dy), dx = w.x - x, dy = w.v - y, L = Math.max(0, Math.hypot(dx, dy) - w.r * .8);
+      used.push({ x, y, w: bw, h: bh }); for (const e of [b, b.stem]) { e.className = `${e === b ? 'flag' : 'stem'} ${w.cls}${w.is ? ' hot' : ''}`; } b.style.transform = `translate(${(x - bw / 2).toFixed(1)}px,${(y - bh / 2).toFixed(1)}px)`; b.stem.style.width = L.toFixed(1) + 'px'; b.stem.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
+    }
+  };
+  return F;
+}
+
 // ---------- Người kể chuyện thiên địch ----------
 const STEP = { foe: 'a', alarm: 'b', meet: 'c', help: 'c', caught: 'd', slip: 'd', saved: 'e', slipped: 'g', won: 'w', left: 'l', shoo: 's' }, END = 'wls';
 const FLAG = { // nhãn trên sân kiến
   run: ['kiến thợ báo tin', 'messenger'], smell: ['mùi báo động', 'alarm smell'], sold: ['kiến lính', 'soldier ant'], caught: ['bạn bị bắt', 'caught!'], slip: ['bạn trượt chân', 'slipped!'], pull: ['kiến kéo bạn lên', 'helper'] };
 const HOT = { a: ['foe'], b: ['run', 'smell'], c: ['sold', 'pull'], d: ['prey', 'foe'], e: ['prey'], g: ['prey'], w: ['sold'], l: ['foe'], s: ['foe'] };
 
-/** app: { langs(), thumbs, colony, here(): đang ở sân kiến, info: tên các con vật, project(điểm, cao thêm) → [x, y, số điểm ảnh của một đơn vị dài] hoặc null, area(): vùng trống trên màn hình } */
+/** app: { langs(), thumbs, colony, flags: nhãn dùng chung, here(): đang ở sân kiến, info: tên các con vật } */
 export function makeTale(app, note) {
   const { colony } = app, Q = []; let cur = null, last = null, after = 0;
   const T = { get busy() { return !!cur || Q.length > 0; } };
@@ -123,37 +145,26 @@ export function makeTale(app, note) {
   }
   function shut() { for (const f of colony.foes.list) f.mute = true; T.reset(); A.hush(); }
   /** Bỏ hết chuyện đang kể: dọn sân, hoặc bé đóng thẻ. */
-  T.reset = () => { Q.length = 0; cur = last = colony.hold = null; after = 0; note.hide(); for (const k in flags) drop(k); };
+  T.reset = () => { Q.length = 0; cur = last = colony.hold = null; after = 0; note.hide(); app.flags.clear(); };
   /** Rời sân kiến rồi quay lại: hiện lại bước vừa kể, không đọc. */
-  T.leave = () => { Q.length = 0; cur = colony.hold = null; note.hide(); for (const k in flags) drop(k); };
+  T.leave = () => { Q.length = 0; cur = colony.hold = null; note.hide(); app.flags.clear(); };
   T.back = () => { if (last && colony.foes.list.includes(last.f) && !last.f.won && !last.f.mute) { note.onShut = shut; note.onAgain = () => { if (last && !cur) tell(last); }; note.show(last); after = 8; } else last = null; };
-  T.tick = dt => { next(); if (last && !cur && !Q.length && (END.includes(last.k) || !colony.foes.list.includes(last.f)) && (after -= dt) <= 0) { last = null; note.hide(); } };
+  T.tick = dt => { next(); if (last && !cur && !Q.length && (END.includes(last.k) || !colony.foes.list.includes(last.f)) && (after -= dt) <= 0) { last = null; if (app.here()) note.hide(); } };
   /** Chỗ máy quay nên để mắt tới: con vật trong chuyện, cho tới khi nó bị đuổi đi. */
   T.look = () => { const f = now()?.f; return f && !f.gone && !f.won && !f.mute && f.pos.y < 4 ? f : null; };
 
   // ---------- Nhãn bám theo con vật ----------
-  const flags = {}, keep = {}, layer = $('#flags'), stems = el('div'), tags = el('div'); layer.append(stems, tags); const drop = k => { flags[k].remove(); flags[k].stem.remove(); delete flags[k]; };
+  const keep = {};
   const stick = (k, L, ok) => { const a = keep[k]; if (a && L.includes(a) && ok(a)) return a; return keep[k] = L.find(ok) || null; }; // giữ nguyên con đang được gắn nhãn, để nhãn không nhảy qua nhảy lại
-  const SPOT = [[0, -1], [0, 1], [.75, -.8], [-.75, -.8], [1, 0], [-1, 0], [.75, .8], [-.75, .8], [0, -2], [0, 2]]; // các chỗ đặt nhãn quanh con vật, thử lần lượt
-  const over = (x, y, w, h, X, Y, W, H) => Math.max(0, Math.min(x + w / 2, X + W / 2) - Math.max(x - w / 2, X - W / 2)) * Math.max(0, Math.min(y + h / 2, Y + H / 2) - Math.max(y - h / 2, Y - H / 2)); // diện tích hai khung đè lên nhau
   T.flags = dt => {
-    const want = [], hot = HOT[now()?.k] || [], put = (f, key, text, p, r, y = .3) => want.push({ k: f.id + '_' + key, key, text, p, r, y });
+    const want = [], hot = HOT[now()?.k] || [], put = (f, key, text, p, r, y = .3) => want.push({ k: f.id + '_' + key, cls: key, text, p, r, y, is: cur?.f === f && hot.includes(key) });
     if (app.here()) for (const f of colony.foes.list) {
       if (f.mute || (f.team && f.team.every(e => e.gone))) continue; const of = a => a.foe === f || a.foe?.foe === f, L = colony.ants, id = f.id + '_', body = f.team ? stick(id + 'team', f.team, e => !e.gone).pos : f.pos;
       const prey = L.find(a => a.held === f), run = stick(id + 'run', L, a => a.state === 'alarm' && a.foe === f), pull = stick(id + 'pull', L, a => a.state === 'pull' && a.foe === f), sold = stick(id + 'sold', L, a => a.caste === 'soldier' && a.layer === 'top' && of(a) && ['charge', 'fight'].includes(a.state));
       put(f, 'foe', app.info(f.id), f.pit ? { x: f.x, y: 0, z: f.z } : body, f.pit ? 2.5 : f.team ? .8 : f.trail ? .9 : 1.7); if (prey) put(f, 'prey', f.pit ? FLAG.slip : FLAG.caught, prey.pos, .8); if (pull) put(f, 'pull', FLAG.pull, pull.pos, .8); if (sold) put(f, 'sold', FLAG.sold, sold.pos, 1.1); if (run) put(f, 'run', FLAG.run, run.pos, .8);
       if (colony.showTrail && last?.f === f && 'bc'.includes(last.k)) { const D = colony.trailDots.filter(d => d.hot && d.t > .1), d = D.includes(keep[id + 'smell']) ? keep[id + 'smell'] : keep[id + 'smell'] = D.length > (run ? 14 : 3) ? D[D.length >> 1] : null; if (d) put(f, 'smell', FLAG.smell, { x: d.x, y: 0, z: d.z }, .3, .1); }
     }
-    const R = app.area(), used = [], is = w => !!cur && cur.f.id + '_' + w.key === w.k && hot.includes(w.key); want.sort((a, b) => is(b) - is(a)); want.splice(R.w < 480 ? 3 : 5); // màn hẹp thì chỉ giữ ít nhãn, ưu tiên con đang được kể
-    for (const w of want) { const at = app.project(w.p, w.y); if (at && at[0] > R.x - 30 && at[0] < R.x + R.w + 60 && at[1] > R.y - 50 && at[1] < R.y + R.h + 40) { [w.x, w.v] = at; w.r *= at[2]; w.ok = true; } } for (const k in flags) if (!want.some(w => w.ok && w.k === k)) drop(k);
-    for (const w of want) if (w.ok) {
-      let b = flags[w.k]; if (!b) { b = flags[w.k] = el('span', 'flag ' + w.key); const t = el('span', 'in'); for (const l of app.langs()) { const s = el('b', l); s.lang = l; s.textContent = w.text[l === 'vi' ? 0 : 1]; t.append(s); } b.append(t); tags.append(b); stems.append(b.stem = el('u')); b.w = b.offsetWidth; b.h = b.offsetHeight; b.at = 0; b.wait = 0; }
-      const { w: bw, h: bh } = b, place = ([u, v]) => [w.x + u * (w.r + bw / 2 + 7), w.v + Math.sign(v) * (Math.abs(v) > 1 ? w.r + bh * 1.5 + 18 : Math.abs(v) * (w.r + bh / 2 + 9))], fitX = x => Math.max(R.x + bw / 2 + 4, Math.min(R.x + R.w - bw / 2 - 4, x)), fitY = y => Math.max(R.y + bh / 2 + 3, Math.min(R.y + R.h - bh / 2 - 6, y));
-      if ((b.wait -= dt) <= 0) { // vài lần một giây mới tính lại chỗ đứng, chỗ cũ được ưu tiên
-        b.wait = .3; let best = 1e9; const old = b.at; SPOT.forEach((s, i) => { const [x, y] = place(s), X = fitX(x), Y = fitY(y); let c = i * 9 - (b.dx !== undefined && i === old ? 45 : 0) + (Math.abs(x - X) + Math.abs(y - Y)) * 4; for (const o of used) c += over(X, Y, bw + 6, bh + 6, o.x, o.y, o.w, o.h) / (bw * bh) * 900; for (const o of want) if (o.ok) c += over(X, Y, bw, bh, o.x, o.v, o.r * 1.6, o.r * 1.6) / (bw * bh) * 260; if (c < best) { best = c; b.at = i; } }); }
-      const [gx, gy] = place(SPOT[b.at]), k = b.dx === undefined ? 1 : Math.min(1, dt * 6); b.dx = (b.dx ?? 0) + (gx - w.x - (b.dx ?? 0)) * k; b.dy = (b.dy ?? 0) + (gy - w.v - (b.dy ?? 0)) * k; const x = fitX(w.x + b.dx), y = fitY(w.v + b.dy), dx = w.x - x, dy = w.v - y, L = Math.max(0, Math.hypot(dx, dy) - w.r * .8);
-      used.push({ x, y, w: bw, h: bh }); for (const e of [b, b.stem]) { e.className = `${e === b ? 'flag' : 'stem'} ${w.key}${is(w) ? ' hot' : ''}`; } b.style.transform = `translate(${(x - bw / 2).toFixed(1)}px,${(y - bh / 2).toFixed(1)}px)`; b.stem.style.width = L.toFixed(1) + 'px'; b.stem.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
-    }
+    app.flags.draw(want, dt);
   };
   return T;
 }

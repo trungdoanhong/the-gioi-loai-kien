@@ -62,6 +62,14 @@ export function buildWorld(scene) {
   const W = TANK.w, zb = TANK.zb, zf = TANK.zf;
   const earth = (t, k, b) => tri(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .97 }), t, k, b, true), topMat = earth(tex('top'), .075, .22), soilMat = earth(tex('wall'), .075, .30);
   const c1 = new THREE.Color(), c2 = new THREE.Color();
+  // Thời tiết chỉnh qua mấy số này. seep: đất ngả màu ấm hay lạnh ở tầng trên và tầng sâu, damp là độ ướt, reach là nước đã thấm sâu tới đâu. sway: cỏ ngả theo gió.
+  const seep = { hotTop: { value: new THREE.Vector4(1, 1, 1, 0) }, hotDeep: { value: new THREE.Vector4(1, 1, 1, 0) }, damp: { value: 0 }, reach: { value: 0 } }, sway = { swT: { value: 0 }, swG: { value: 0 } };
+  { const old = soilMat.onBeforeCompile; soilMat.onBeforeCompile = s => {
+    old(s); Object.assign(s.uniforms, seep); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 hotTop, hotDeep; uniform float damp, reach;').replace('#include <color_fragment>', `#include <color_fragment>
+    { float dp = -vOP.y, lum = dot(diffuseColor.rgb, vec3(.3, .55, .15)), wob = sin(vOP.x * .55) * .5 + sin(vOP.x * 1.7 + 1.3) * .25;
+      diffuseColor.rgb = mix(diffuseColor.rgb, hotTop.rgb * lum * 2.1, hotTop.a * smoothstep(11., .5, dp + wob));
+      diffuseColor.rgb = mix(diffuseColor.rgb, hotDeep.rgb * lum * 2.1, hotDeep.a * smoothstep(9., 20., dp + wob));
+      diffuseColor.rgb *= 1. - damp * .46 * smoothstep(reach + .9, reach - .5, dp + wob); }`); }; soilMat.customProgramCacheKey = () => 'tri3-seep'; }
 
   // mặt đất
   const nx = 150, nz = 70, top = new THREE.PlaneGeometry(1, 1, nx, nz); top.rotateX(-Math.PI / 2);
@@ -122,10 +130,13 @@ export function buildWorld(scene) {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Z = new THREE.Vector3(), cs = [0xe9e2d6, 0xd9c7ac, 0xb9946c, 0x8a6a4c, 0x5a4a40, 0xf3ede2, 0xa87f58], L = [[], []];
     for (let i = 0; i < 2600; i++) { const x = (R() - .5) * 43.4, z = zb + .2 + R() * (zf - zb - .4), d = Math.hypot(x - DOOR.x, z - DOOR.z); if (d < 1.1) continue; const r = .035 + R() ** 4 * .15; E.set(R() * 6, R() * 6, R() * 6); M.compose(V.set(x, ground(x, z) + r * .3, z), Q.setFromEuler(E), Z.set(r, r * (.6 + R() * .4), r * (.7 + R() * .3))); L[r < .075 ? 0 : 1].push([M.clone(), cs[Math.floor(R() * 7)]]); }
     L.forEach((l, big) => { const g = new THREE.IcosahedronGeometry(1, big); g.setAttribute('normal', g.attributes.position.clone()); const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: .45 }), l.length); l.forEach(([k, c], i) => { m.setMatrixAt(i, k); m.setColorAt(i, c1.set(c)); }); m.receiveShadow = true; m.castShadow = !!big; m.frustumCulled = false; scene.add(m); grains.push(m); }); }
-  const stoneM = add(stones, tri(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), tex('top'), .22, .12, true)); add(greens, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide })); add(misc, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }));
+  const stoneM = add(stones, tri(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), tex('top'), .22, .12, true)), greenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide });
+  greenMat.onBeforeCompile = s => { Object.assign(s.uniforms, sway); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float swT, swG;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    { float sh = max(0., position.y - .5), sw = swG * (.72 + .28 * sin(swT * 8. + position.x * 1.9 + position.z)) * sh * sh / (1. + .16 * sh); transformed.x += sw * .15; transformed.y -= sw * swG * .05; }`); };
+  add(greens, greenMat); add(misc, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }));
 
   // ánh sáng
-  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x9a6b45, .75));
+  const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x9a6b45, .75); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d2, 2.6); sun.position.set(-20, 34, 26); sun.target.position.set(0, -6, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 24, bottom: -26, near: 5, far: 90 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
 
@@ -143,5 +154,5 @@ export function buildWorld(scene) {
     for (const { m, y, k } of flat) { const q = m.geometry.attributes.color; const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, a = p.array; for (let i = 0; i < p.count; i++) { const X = a[i * 3], Z = a[i * 3 + 2]; if (Math.abs(X - x) > 4 || Math.abs(Z - z) > 4) continue; a[i * 3 + 1] = y[i] + sunk(X, Z); if (m === topM) { const e = .15, h = ground(X, Z), u = (h - ground(X + e, Z)) / e, w = (h - ground(X, Z + e)) / e, l = Math.hypot(u, 1, w); n.setXYZ(i, u / l, 1 / l, w / l); const v = 1 - .5 * Math.min(1, Math.max(0, -sunk(X, Z)) / 1.7); for (let j = 0; j < 3; j++) q.array[i * 3 + j] = k[i * 3 + j] * v; } } p.needsUpdate = true; if (m === topM) n.needsUpdate = q.needsUpdate = true; }
     grains.forEach((m, k) => { const a = m.instanceMatrix.array; for (let i = 0; i < m.count; i++) { const X = a[i * 16 + 12], Z = a[i * 16 + 14]; if (Math.abs(X - x) < 4 && Math.abs(Z - z) < 4) a[i * 16 + 13] = gy[k][i] + sunk(X, Z); } m.instanceMatrix.needsUpdate = true; });
   };
-  return { dent, focus, lip, ground: topM, front, obst, brood, grain, sun };
+  return { dent, focus, lip, ground: topM, front, obst, brood, grain, sun, hemi, topMat, soilMat, stoneMat: stoneM.material, seep, sway };
 }

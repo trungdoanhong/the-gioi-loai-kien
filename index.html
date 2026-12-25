@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Thế giới loài kiến</title>
-<meta name="claude:search" content="Bể nuôi kiến 3D cho bé 5 tuổi, chạy trên trình duyệt. Bé thả 20 món ăn xem kiến phản ứng, nhìn vào trong tổ, xoay kiến phóng to, rồi học chữ cái, nối vần, thanh điệu, tập đọc và hát bằng tiếng Việt và tiếng Anh. A 3D ant farm (formicarium) game that teaches Vietnamese and English letters, phonics, reading and songs.">
+<meta name="claude:search" content="Bể nuôi kiến 3D cho bé 5 tuổi, chạy trên trình duyệt. Bé thả 20 món ăn xem kiến phản ứng, nhìn vào trong tổ, xem kiến phản ứng với sáu kiểu thời tiết (nắng ấm, nắng nóng, mưa, mưa tạnh, gió to, lạnh), xoay kiến phóng to, rồi học chữ cái, nối vần, thanh điệu, tập đọc và hát bằng tiếng Việt và tiếng Anh. A 3D ant farm (formicarium) game that teaches Vietnamese and English letters, phonics, reading and songs.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#3c8b36">
 <meta name="mobile-web-app-capable" content="yes">
@@ -27,6 +27,7 @@
 <nav id="nav" aria-label="Các màn chơi" hidden>
   <button type="button" data-m="feed" data-p="apple" data-vi="Cho ăn" data-en="Feed"><span></span></button>
   <button type="button" data-m="nest" data-p="nest" data-vi="Trong tổ" data-en="Nest"><span></span></button>
+  <button type="button" data-m="weather" data-p="rain" data-vi="Thời tiết" data-en="Weather"><span></span></button>
   <button type="button" data-m="model" data-p="ant" data-vi="Soi kiến" data-en="Ant"><span></span></button>
   <button type="button" data-m="letters" data-vi="Chữ cái" data-en="Letters"><em class="glyph leaf">a</em><span></span></button>
   <button type="button" data-m="blend" data-vi="Nối vần" data-en="Blend"><em class="glyph duo"><i>b</i><i>a</i></em><span></span></button>
@@ -44,6 +45,7 @@
   <div id="foods"></div>
 </section>
 <div id="castes" hidden></div>
+<div id="skies" role="group" aria-label="Chọn thời tiết" hidden></div>
 <div id="ghost" hidden></div>
 <div id="start"><h1>Thế giới loài kiến</h1><button type="button" id="play" disabled aria-label="Vào chơi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button><p id="load" role="status">Đang tải giọng đọc</p></div>
 <dialog id="parents" aria-labelledby="pt"><div class="inner">
@@ -53,10 +55,11 @@
   <div class="seg" id="gfx" role="group" aria-label="Mức hình ảnh"><button type="button" data-g="auto">Tự động</button><button type="button" data-g="best">Đẹp nhất</button><button type="button" data-g="fast">Nhẹ nhất</button></div>
   <p id="gfxnote"></p>
   <h3>Chơi cùng con thế nào</h3>
-  <ul><li>Trước khi thả món mới, hỏi con: “Con đoán kiến có thích không?” Rồi cùng xem.</li><li>Ở màn nối vần, để con chạm từng chú kiến và đọc theo. Khi chạm đủ, kiến tự chạy lại ghép thành tiếng.</li><li>Con có tai nhạc tốt thì bắt đầu từ màn Thanh: nghe tiếng đi lên, đi xuống rồi đoán.</li><li>Thanh hỏi và thanh ngã dễ lẫn. Thanh hỏi (bả): giọng rơi xuống thật thấp rồi dừng ở đó, không kéo đuôi lên. Thanh ngã (bã): giọng nghẹn lại ở giữa rồi kéo đuôi vút lên cao.</li><li>Mỗi chữ, mỗi tiếng học xong đổi thành một hạt trong kho của kiến. Đủ thức ăn thì kiến chúa đẻ thêm trứng.</li><li>Muốn xem kiến lính làm việc: ở màn Cho ăn, chạm nút hình nhện rồi thả một con thiên địch. Một tấm thẻ hiện ra và kể từng bước: chạm vào thẻ để nghe lại, chạm dấu × nếu muốn tự xem không lời. Xem xong hỏi con: “Bạn nào chạy về báo tin? Bạn nào ra đánh?”</li><li>Mỗi lần chừng 10 đến 15 phút là đủ.</li></ul>
+  <ul><li>Trước khi thả món mới, hỏi con: “Con đoán kiến có thích không?” Rồi cùng xem.</li><li>Ở màn nối vần, để con chạm từng chú kiến và đọc theo. Khi chạm đủ, kiến tự chạy lại ghép thành tiếng.</li><li>Con có tai nhạc tốt thì bắt đầu từ màn Thanh: nghe tiếng đi lên, đi xuống rồi đoán.</li><li>Thanh hỏi và thanh ngã dễ lẫn. Thanh hỏi (bả): giọng rơi xuống thật thấp rồi dừng ở đó, không kéo đuôi lên. Thanh ngã (bã): giọng nghẹn lại ở giữa rồi kéo đuôi vút lên cao.</li><li>Mỗi chữ, mỗi tiếng học xong đổi thành một hạt trong kho của kiến. Đủ thức ăn thì kiến chúa đẻ thêm trứng.</li><li>Muốn xem kiến lính làm việc: ở màn Cho ăn, chạm nút hình nhện rồi thả một con thiên địch. Một tấm thẻ hiện ra và kể từng bước: chạm vào thẻ để nghe lại, chạm dấu × nếu muốn tự xem không lời. Xem xong hỏi con: “Bạn nào chạy về báo tin? Bạn nào ra đánh?”</li><li>Ở màn Thời tiết, trước khi chọn một kiểu trời, hỏi con: “Con đoán kiến sẽ làm gì?” Mỗi chuyện kể trên mặt đất trước rồi tới trong tổ, chạm vào thẻ để nghe lại. Hôm nào nắng gắt hay vừa tạnh mưa, ra sân tìm một tổ kiến xem có giống trong app không.</li><li>Mỗi lần chừng 10 đến 15 phút là đủ.</li></ul>
   <h3>Điều gì là thật</h3>
   <p>Kiến trong app dựng theo giống kiến đầu to (Pheidole), có kiến thợ, kiến lính và kiến chúa. Việc sờ bằng râu, rải mùi gọi bạn, uống rồi mớm cho nhau, cùng khiêng mồi và chăm ấu trùng là có thật. Thời gian đã rút ngắn: trứng thật mất vài tuần mới thành kiến, ở đây chỉ vài phút. Mùi được vẽ thành chấm hồng cho dễ thấy, mùi báo động là chấm cam.</p>
   <p>Cách đàn chống kẻ thù cũng dựa theo kiến đầu to thật: kiến thợ gặp kiến lửa thì chạy về rải mùi, kiến lính theo mùi ra chặn. Khi bị đe doạ nhiều, đàn nuôi thêm kiến lính. Trong app không con kiến nào chết: con bị bắt luôn được cứu hoặc tự thoát ra. Ngoài đời thì có con bị ăn thịt, bố mẹ có thể kể thêm khi con hỏi. Kiến kéo bạn ra khỏi hố sư tử kiến là chuyện có thật, đã thấy ở kiến Formica; với kiến đầu to thì chưa rõ. Kích thước các con vật đã chỉnh lại cho vừa bể.</p>
+  <p>Về thời tiết: kiến thật cũng bế em bé lên phòng ấm hoặc xuống phòng mát tuỳ nóng lạnh. Có loài đắp bờ đất quanh cửa khi nước tràn tới. Kiến chúa trẻ và kiến đực thường bay ra vào ngày ấm, lặng gió sau mưa. Ông bà mình có câu “Kiến đen tha trứng lên cao, thế nào cũng có mưa rào rất to”, nhưng tới nay chưa có nghiên cứu nào chứng minh được kiến biết trước trời sắp mưa, nên trong app kiến chỉ dời em bé khi mưa đã tới. Đất màu cam là chỗ nóng, màu xanh là chỗ lạnh, vẽ thêm cho con dễ hiểu.</p>
   <button type="button" id="reset" class="plain">Nuôi đàn kiến mới</button>
 </div></dialog>
 <script type="module" src="js/main.js"></script>

@@ -53,6 +53,7 @@ function tone(f, t, d, type, v, f2) { if (!ctx || !sound.on) return; const o = c
 export const sfx = {
   tap: () => tone(520, 0, .07, 'triangle', .10, 700),
   drop: () => { tone(260, 0, .16, 'sine', .3, 90); tone(900, 0, .03, 'triangle', .06); },
+  plop: () => { tone(620, 0, .07, 'sine', .05, 210); tone(1150, .05, .05, 'sine', .022, 1700); },
   good: () => [659, 784, 1047].forEach((f, i) => tone(f, i * .09, .3, 'triangle', .13)),
   no: () => tone(300, 0, .22, 'sine', .14, 210),
   join: () => { tone(392, 0, .12, 'triangle', .14); tone(523, .1, .22, 'triangle', .14); },
@@ -64,6 +65,16 @@ export const sfx = {
     else if (m === 'glass') { tone(2300, 0, .35, 'sine', .08 * k); tone(3480, 0, .22, 'sine', .04 * k); } else { tone(900, 0, .05, 'triangle', .14 * k, 420); tone(1500, .01, .03, 'square', .03 * k, 700); } },
   note: f => { tone(f, 0, .9, 'sine', .26); tone(f * 3.98, 0, .22, 'sine', .07); tone(f * 2, 0, .5, 'triangle', .05); }
 };
+// ---------- Tiếng mưa, tiếng gió: tự làm từ tiếng ồn, nhỏ lại khi có người đang đọc ----------
+let airNow = null;
+export function air(kind) {
+  if (airNow) { const n = airNow; airNow = null; try { n.g.gain.setTargetAtTime(0, ctx.currentTime, .35); n.s.stop(ctx.currentTime + 2); n.lfo?.stop(ctx.currentTime + 2); } catch { /* đã dừng */ } }
+  if (!kind || !ctx) return; const R = ctx.sampleRate, n = R * 5, b = ctx.createBuffer(1, n, R), d = b.getChannelData(0), wind = kind === 'wind', F = R >> 1; let y = 0;
+  for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; y = wind ? (y + .03 * w) / 1.03 : w; d[i] = wind ? y * 3.4 : w * (.5 + (Math.random() < .0009 ? 2.4 : 0)); } for (let i = 0; i < F; i++) d[i] = d[i] * i / F + d[n - F + i] * (1 - i / F); // nối đầu với đuôi để lặp không vấp
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), h = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopEnd = (n - F) / R; f.type = wind ? 'bandpass' : 'highpass'; f.frequency.value = wind ? 420 : 900; f.Q.value = wind ? .8 : .3; h.type = 'lowpass'; h.frequency.value = wind ? 1600 : 6200; g.gain.value = 0; s.connect(f); f.connect(h); h.connect(g); g.connect(master); s.start(); airNow = { s, f, g, v: 0, base: wind ? .5 : .14, wind };
+}
+/** Gọi mỗi khung hình: k là mưa hay gió đang mạnh cỡ nào, từ 0 tới 1. */
+export function breathe(k) { const n = airNow; if (!n) return; n.v += (k * (running ? .42 : 1) * (sound.on ? 1 : 0) - n.v) * .06; n.g.gain.value = n.v * n.base; if (n.wind) n.f.frequency.value = 260 + 420 * n.v; }
 // ---------- Bài hát ----------
 export function playSong(id, from, onEnd) { stopSong(); hush(); songEl = new Audio(`audio/${id}.mp3`); songEl.muted = !sound.on; songEl.onended = () => { songEl = null; onEnd(); }; songEl.onerror = () => { songEl = null; onEnd(true); }; const go = () => { try { songEl.currentTime = from; } catch { /* chưa tua được */ } }; songEl.addEventListener('loadedmetadata', go, { once: true }); songEl.play()?.catch(() => { if (songEl) { songEl = null; onEnd(true); } }); }
 export function stopSong() { if (songEl) { songEl.onended = null; songEl.onerror = null; songEl.pause(); songEl = null; } }

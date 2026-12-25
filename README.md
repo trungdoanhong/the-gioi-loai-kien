@@ -1,6 +1,6 @@
 # Thế giới loài kiến
 
-Bể nuôi kiến 3D cho bé khoảng 5 tuổi. Bé cho kiến ăn, nhìn vào trong tổ, xem các loài kiến và thiên địch của kiến, rồi học chữ cái, nối vần, thanh điệu, tập đọc và hát bằng tiếng Việt và tiếng Anh.
+Bể nuôi kiến 3D cho bé khoảng 5 tuổi. Bé cho kiến ăn, nhìn vào trong tổ, xem kiến làm gì khi nắng, mưa, gió, lạnh, xem các loài kiến và thiên địch của kiến, rồi học chữ cái, nối vần, thanh điệu, tập đọc và hát bằng tiếng Việt và tiếng Anh.
 
 **Mở app:** https://trungdoanhong.github.io/the-gioi-loai-kien/
 
@@ -28,7 +28,8 @@ App viết bằng JavaScript thuần, không cần bước đóng gói. Sau mỗ
 | `js/data.js`, `js/rimes.js` | chữ, vần, truyện, bài hát, món ăn |
 | `js/species.js` | các loài kiến |
 | `js/foes.js` | thiên địch của kiến |
-| `js/tale.js` | lời kể khi thiên địch xuất hiện, thẻ ghi chú và nhãn trên sân kiến |
+| `js/tale.js` | lời kể khi thiên địch xuất hiện và lời kể về thời tiết, thẻ ghi chú và nhãn trên sân kiến |
+| `js/weather.js` | màn Thời tiết: mưa, nắng, gió, lạnh, cầu vồng, kiến có cánh, và thứ tự kể từng chuyện |
 | `js/sim.js` | hành vi của đàn kiến |
 | `js/world.js` | bể kiến và tổ |
 | `js/learn.js` | các màn học |
