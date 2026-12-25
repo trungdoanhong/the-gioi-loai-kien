@@ -1,59 +1,53 @@
 // Ảnh bề mặt chụp gần (đất, gỗ, trái cây...) và chất liệu dùng ảnh theo ba hướng, để không cần trải UV.
 import * as THREE from '../lib/three.module.min.js';
-const T = {};
-const load = n => new Promise(ok => { const i = new Image(); i.onload = () => ok(T[n] = i); i.onerror = () => { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#c9b190'; g.fillRect(0, 0, 4, 4); ok(T[n] = c); }; i.src = `tex/${n}.webp`; });
-export const ready = Promise.all(['top', 'wall', 'wood', 'garden', 'round', 'swatch'].map(load));
-const made = {}, all = [], bumpy = new Set(); let aniso = 4, bumpOn = true;
-/** Ảnh nguyên (cell bỏ trống) hoặc một ô trong bảng 3x3. */
-export function tex(n, cell) {
-  return made[n + cell] ||= (() => {
-    let src = T[n]; if (cell !== undefined) { const c = document.createElement('canvas'), w = src.width / 3; c.width = c.height = 256; c.getContext('2d').drawImage(src, cell % 3 * w, Math.floor(cell / 3) * w, w, w, 0, 0, 256, 256); src = c; }
-    const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = aniso; t.needsUpdate = true; all.push(t);
-    const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data, k = new THREE.Color().setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace); t.mean = new THREE.Vector3(k.r, k.g, k.b); return t;
-  })();
+import { packPixels, pixels } from './pack.js';
+const files = {}, shown = {}, got = {}, made = {}, all = [], bumpy = new Set(), due = new Set(); let aniso = 4, bumpOn = true, sharp = 1024;
+/** Cỡ lớn nhất của tấm chi tiết. Màn hình nhỏ không cần tới 1024: dùng ảnh top-s, wall-s nhẹ bằng một phần ba. Gọi trước khi tải ảnh. */
+export const setSharp = n => { sharp = n; };
+
+// ---------- Tải ảnh và gói chi tiết. Ảnh nào được dùng tới mới tải; cảnh dựng trước, ảnh về sau thì tự hiện lên. ----------
+const need = p => { due.add(p); p.then(() => due.delete(p)); return p; };
+/** Còn ảnh nào đang cần mà chưa về không. */
+export const pending = () => due.size > 0;
+/** Chờ mọi ảnh đang cần về đủ. */
+export const settled = async () => { while (due.size) await Promise.all(due); };
+const url = n => `tex/${n}${sharp < 1024 && (n === 'top' || n === 'wall') ? '-s' : ''}.webp`;
+const file = n => files[n] ||= fetch(url(n)).then(r => { if (!r.ok) throw new Error(n); return r.blob(); });
+const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i.decode ? i.decode().then(() => i, () => i) : i); i.onerror = no; i.src = src; });
+const flat = () => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 4; g.fillStyle = '#c9b190'; g.fillRect(0, 0, 4, 4); return c; }; // không tải được ảnh thì dùng một màu đất
+const viaBlob = async n => { const u = URL.createObjectURL(await file(n)); try { return await load(u); } finally { URL.revokeObjectURL(u); } }; // dùng chung một lượt tải với luồng phụ
+const picture = n => shown[n] ||= (n === 'garden' ? load(url(n)) : viaBlob(n)).catch(() => load(url(n))).catch(flat).then(i => got[n] = i);
+/** Chờ riêng một ảnh. */
+export const have = n => picture(n);
+/** Tải trước, chưa dùng vội. */
+export const fetchTex = list => list.forEach(n => file(n).catch(() => 0));
+
+const crew = [], jobs = new Map(); let turn = 0, idle = 0; // hai luồng phụ, nghỉ lâu không có việc thì cho thôi
+const giveUp = () => { for (const w of crew) w.terminate(); crew.length = 0; turn = -1; for (const j of jobs.values()) j(null); jobs.clear(); };
+function hire() { const w = new Worker(new URL('./pack.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data: { id, r } }) => { jobs.get(id)?.(r || null); jobs.delete(id); if (!jobs.size) idle = setTimeout(() => { if (!jobs.size) { for (const x of crew) x.terminate(); crew.length = 0; } }, 20000); }; w.onerror = giveUp; return w; }
+async function packed(n, N, cell, px) {
+  let r = null; if (turn >= 0) try { const blob = px ? null : await file(n); clearTimeout(idle); const id = ++turn, w = crew[id % 2] ||= hire(), p = new Promise(ok => jobs.set(id, ok)); w.postMessage({ id, blob, px, N, cell }); r = await p; } catch { /* không dùng được luồng phụ thì tự làm bên dưới */ }
+  return r || packPixels(px || pixels(await picture(n), N, cell), N);
 }
-const LIN = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }
-/** Gói chi tiết của một ảnh vào tấm bốn kênh, để mỗi điểm trên màn hình chỉ phải đọc ảnh ba lần thay vì chín:
- *  R = độ sáng so với màu trung bình (lưu căn bậc hai), G = ngả ấm hay lạnh, B và A = độ dốc của bề mặt theo hai chiều.
- *  Các mức thu nhỏ được tính riêng từ màu thật nên nhìn xa không bị tối đi; hàng ảnh xếp từ dưới lên cho khớp với ảnh màu. */
-function pack(t) {
-  if (t.pack) return t.pack;
-  const im = t.image, s0 = Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height), N = s0 >= 1024 ? 1024 : s0 >= 512 ? 512 : 256;
-  const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data;
-  let w = N, a = new Float32Array(N * N * 3);
-  for (let y = 0; y < N; y++) for (let x = 0, o = (N - 1 - y) * N * 4, p = y * N * 3; x < N; x++, o += 4, p += 3) { a[p] = LIN[d[o]]; a[p + 1] = LIN[d[o + 1]]; a[p + 2] = LIN[d[o + 2]]; }
-  const m = t.mean, ir = 1 / Math.max(m.x, 1e-3), ig = 1 / Math.max(m.y, 1e-3), ib = 1 / Math.max(m.z, 1e-3);
-  // hướng đổi màu chính và độ sáng lớn nhất, lấy ở ảnh gốc
-  let cxx = 0, cxy = 0, cxz = 0, cyy = 0, cyz = 0, czz = 0; const hist = new Uint32Array(512);
-  for (let i = 0; i < a.length; i += 3) { const r = a[i] * ir, gg = a[i + 1] * ig, b = a[i + 2] * ib, l = (r + gg + b) / 3; hist[Math.min(511, l * 32 | 0)]++; if (l > 1e-3) { const x = r / l - 1, y = gg / l - 1, z = b / l - 1; cxx += l * x * x; cxy += l * x * y; cxz += l * x * z; cyy += l * y * y; cyz += l * y * z; czz += l * z * z; } }
-  let ax = [.7071, 0, -.7071]; for (let k = 0; k < 24; k++) { const x = cxx * ax[0] + cxy * ax[1] + cxz * ax[2], y = cxy * ax[0] + cyy * ax[1] + cyz * ax[2], z = cxz * ax[0] + cyz * ax[1] + czz * ax[2], n = Math.hypot(x, y, z); if (n < 1e-9) break; ax = [x / n, y / n, z / n]; }
-  let lmax = 16, gmax = 1; for (let i = 511, acc = 0; i >= 0; i--) { acc += hist[i]; if (acc > N * N * .001) { lmax = (i + 1) / 32; break; } }
-  const mips = [], cl = v => Math.round(Math.max(-1, Math.min(1, v)) * 127 + 128);
-  for (; ;) {
-    const h = new Float32Array(w * w); for (let i = 0, j = 0; i < h.length; i++, j += 3) h[i] = .33 * (a[j] + a[j + 1] + a[j + 2]);
-    if (!mips.length) { let s = 0; for (let y = 0; y < w; y++) for (let x = 1, i = y * w + 1; x < w; x++, i++) s += Math.abs(h[i] - h[i - 1]); gmax = Math.max(1e-3, s / (w * (w - 1)) * w * 4); }
-    const o = new Uint8Array(w * w * 4), k = .5 * w / gmax;
-    for (let y = 0; y < w; y++) {
-      const yu = Math.min(w - 1, y + 1) * w, yd = Math.max(0, y - 1) * w;
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x, j = i * 3, r = a[j] * ir, gg = a[j + 1] * ig, b = a[j + 2] * ib, l = (r + gg + b) / 3, c = l > 1e-3 ? (r / l - 1) * ax[0] + (gg / l - 1) * ax[1] + (b / l - 1) * ax[2] : 0;
-        o[i * 4] = Math.round(Math.sqrt(Math.min(1, l / lmax)) * 255); o[i * 4 + 1] = cl(c); o[i * 4 + 2] = cl((h[y * w + Math.min(w - 1, x + 1)] - h[y * w + Math.max(0, x - 1)]) * k); o[i * 4 + 3] = cl((h[yu + x] - h[yd + x]) * k);
-      }
-    }
-    mips.push({ data: o, width: w, height: w }); if (w === 1) break;
-    const n = w >> 1, b = new Float32Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const p = (y * n + x) * 3, q = (2 * y * w + 2 * x) * 3, q2 = q + w * 3; for (let c = 0; c < 3; c++) b[p + c] = (a[q + c] + a[q + 3 + c] + a[q2 + c] + a[q2 + 3 + c]) * .25; } a = b; w = n;
-  }
-  const p = new THREE.DataTexture(mips[0].data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType); p.mipmaps = mips; p.generateMipmaps = false; p.wrapS = p.wrapT = THREE.MirroredRepeatWrapping; p.minFilter = THREE.LinearMipmapLinearFilter; p.magFilter = THREE.LinearFilter; p.anisotropy = aniso; p.needsUpdate = true;
-  p.k = new THREE.Vector2(lmax, gmax * 255 / 127); p.ax = new THREE.Vector3(ax[0], ax[1], ax[2]).multiplyScalar(255 / 127); all.push(p); return t.pack = p;
+const wrap = t => { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = aniso; all.push(t); t.needsUpdate = true; return t; }, put = (t, im) => { t.dispose(); t.image = im; t.here = t.needsUpdate = true; }; // ảnh chưa về thì dùng tạm một màu trơn, về tới thì thay
+/** Ảnh màu. */
+function color(n, cell) {
+  const t = wrap(new THREE.Texture(flat())); t.colorSpace = THREE.SRGBColorSpace;
+  need(picture(n).then(im => { if (cell !== undefined) { const c = document.createElement('canvas'), w = im.width / 3; c.width = c.height = 256; c.getContext('2d').drawImage(im, cell % 3 * w, Math.floor(cell / 3) * w, w, w, 0, 0, 256, 256); im = c; } put(t, im); })); return t;
 }
-/** Tính trước chi tiết của một ảnh lớn. Lúc mở app gọi lần lượt từng ảnh, để không dồn hết vào một nhịp. */
-export const prepack = n => void pack(tex(n));
+/** Tấm chi tiết, xem pack.js. px: điểm ảnh có sẵn, khi ảnh không nằm trong tệp nào. */
+function grain(n, N, cell, px) {
+  const p = wrap(new THREE.DataTexture(new Uint8Array([255, 128, 128, 128]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)); p.generateMipmaps = false; p.minFilter = THREE.LinearMipmapLinearFilter; p.magFilter = THREE.LinearFilter; p.k = new THREE.Vector2(1, 1); p.ax = new THREE.Vector3();
+  need(packed(n, N, cell, px).then(r => { p.mipmaps = r.mips; p.k.set(r.lmax, r.gmax * 255 / 127); p.ax.fromArray(r.ax).multiplyScalar(255 / 127); put(p, { data: r.mips[0].data, width: N, height: N }); })); return p;
+}
+/** Một bề mặt: map là ảnh màu, grain là tấm chi tiết. cell: một ô trong bảng 3 x 3. */
+export const tex = (n, cell) => made[n + cell] ||= { get map() { return this.m ||= color(n, cell); }, get grain() { return this.g ||= grain(n, cell !== undefined ? 256 : n === 'wood' ? 512 : sharp, cell); } };
 /** Phủ ảnh theo ba hướng lên chất liệu. tint: giữ màu của đỉnh, chỉ lấy chi tiết của ảnh. */
 export function tri(mat, t, scale = 1, bump = .03, tint = false) {
-  const p = tint || bump > 0 ? pack(t) : null; mat.defines = { ...mat.defines };
+  const p = tint || bump > 0 ? t.grain : null, map = tint ? null : t.map; mat.defines = { ...mat.defines };
   if (tint) mat.defines.TRI_TINT = ''; else if (p) { bumpy.add(mat); if (bumpOn) mat.defines.TRI_BUMP = ''; }
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { triMap: { value: tint ? null : t }, triPack: { value: p }, triS: { value: scale }, triB: { value: bump }, triK: { value: p ? p.k : new THREE.Vector2(1, 1) }, triAx: { value: p ? p.ax : new THREE.Vector3() } });
+    Object.assign(s.uniforms, { triMap: { value: map }, triPack: { value: p }, triS: { value: scale }, triB: { value: bump }, triK: { value: p ? p.k : new THREE.Vector2(1, 1) }, triAx: { value: p ? p.ax : new THREE.Vector3() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform float triS, triB; varying vec3 vOP; varying vec3 vON;
@@ -85,15 +79,15 @@ uniform sampler2D triMap;
   mat.customProgramCacheKey = () => 'tri3'; return mat;
 }
 /** Đổi mức chi tiết khi máy chậm. a: mức lọc ảnh khi nhìn xiên; b: đồ vật có vân nổi hay không (đất luôn có, vì không tốn thêm). */
-export function setDetail(a, b) {
-  if (a !== aniso) { aniso = a; for (const t of all) { t.anisotropy = a; t.needsUpdate = true; } }
+export function setDetail(a, b, r) {
+  if (a !== aniso) { aniso = a; const g = r.getContext(), x = r.extensions.get('EXT_texture_filter_anisotropic'); for (const t of all) { t.anisotropy = a; const w = t.here && r.properties.get(t).__webglTexture; if (w && x) { r.state.bindTexture(g.TEXTURE_2D, w); g.texParameterf(g.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(a, r.capabilities.getMaxAnisotropy())); } } } // chỉ đổi cách đọc ảnh, không phải gửi lại ảnh
   if (b !== bumpOn) { bumpOn = b; for (const m of bumpy) { if (b) m.defines.TRI_BUMP = ''; else delete m.defines.TRI_BUMP; m.needsUpdate = true; } }
 }
-/** Ảnh nền riêng cho từng cảnh. */
-export function photo(n) { const t = new THREE.Texture(T[n]); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
+/** Ảnh nền. */
+export function photo(n) { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; const set = im => { t.image = im; t.needsUpdate = true; }; if (got[n]) set(got[n]); else need(picture(n).then(set)); return t; }
 /** Vân nhăn li ti như vỏ đầu kiến. */
-export function rugose() {
-  if (made.rug) return made.rug; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round'; let s = 3; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+export const rugose = () => made.rug ||= { get grain() {
+  if (this.g) return this.g; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round'; let s = 3; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 5200; i++) { const x = R() * 512, y = R() * 512, v = R() < .5 ? 60 + R() * 50 : 165 + R() * 70, a = (R() - .5) * .9; g.strokeStyle = `rgba(${v},${v},${v},.5)`; g.lineWidth = 1 + R() * 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * (5 + R() * 14), y + Math.sin(a) * (5 + R() * 14)); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.mean = new THREE.Vector3(.29, .29, .29); all.push(t); return made.rug = t;
-}
+  return this.g = grain('rug', 512, undefined, g.getImageData(0, 0, 512, 512).data);
+} };

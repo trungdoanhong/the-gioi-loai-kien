@@ -37,7 +37,7 @@ export function paint(g, hex, fn) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
 }
 export function ell(x, y, z, rx, ry, rz, hex, seg = 14, rot = 0) {
-  const g = new THREE.SphereGeometry(1, seg, Math.max(6, Math.round(seg * .7)));
+  const g = new THREE.SphereGeometry(1, seg, Math.max(seg < 7 ? 3 : 6, Math.round(seg * .7)));
   g.scale(rx, ry, rz); if (rot) g.rotateZ(rot); g.translate(x, y, z);
   return paint(g, hex);
 }
@@ -72,14 +72,14 @@ export function fuzz(g, n, len, w, ok, hex = C.hair) {
 }
 // Bụng: hình trứng nhẵn bóng, đốt đầu dài nhất, mép đốt hơi trong. Gốc ở chỗ nối với eo, kéo về phía -X.
 function gasterGeo(len, rad, seg, hex, queen) {
-  const pts = [], N = Math.max(20, seg * 2), edge = queen ? [.22, .42, .62, .80, .92] : [.56, .74, .87, .95];
+  const far = seg < 10, pts = [], N = far ? 12 : Math.max(20, seg * 2), edge = queen ? [.22, .42, .62, .80, .92] : [.56, .74, .87, .95];
   for (let i = 0; i <= N; i++) {
     const t = i / N; let r = Math.pow(Math.sin(Math.PI * Math.pow(t, queen ? .72 : .62)), queen ? .62 : .72) * rad; for (const e of edge) { const d = t - e; if (d > 0 && d < .05) r *= 1 - .04 * (1 - d / .05); }
     if (i === 0 || i === N) r = .0005; pts.push(new THREE.Vector2(Math.max(r, .0005), t * len));
   }
-  const g = new THREE.LatheGeometry(pts, seg * 2); g.rotateZ(Math.PI / 2); const lite = new THREE.Color(queen ? 0xc98a4a : 0x8a4a20), base = new THREE.Color(C.body), belly = new THREE.Color(0x6e3416);
+  const g = new THREE.LatheGeometry(pts, far ? seg + 2 : seg * 2); g.rotateZ(Math.PI / 2); const lite = new THREE.Color(queen ? 0xc98a4a : 0x8a4a20), base = new THREE.Color(C.body), belly = new THREE.Color(0x6e3416);
   paint(g, hex, (c, x, y) => { const t = -x / len; for (const e of edge) { const d = Math.abs(t - e); if (d < .016) c.lerp(lite, queen ? .75 : .55); } if (t < .12) c.lerp(base, .7 * (1 - t / .12)); if (y < 0) c.lerp(belly, Math.min(.7, -y / rad * .7)); });
-  return merge([g, ...fuzz(g, seg > 16 ? (queen ? 150 : 110) : 34, queen ? .055 : .05, seg > 16 ? .0014 : .0024, x => -x / len > .1 && -x / len < .95)]);
+  return far ? merge([g]) : merge([g, ...fuzz(g, seg > 16 ? (queen ? 150 : 110) : 34, queen ? .055 : .05, seg > 16 ? .0014 : .0024, x => -x / len > .1 && -x / len < .95)]);
 }
 
 // Thông số từng kiểu kiến: vị trí nối bụng, chỗ mọc râu, chỗ mọc chân
@@ -94,26 +94,27 @@ const TRUNK = {
 };
 TRUNK.soldier = TRUNK.worker.map(([x, y, a, b], i) => i < 3 ? [x + .02, y + .012, a * 1.35, b * 1.35] : i < 6 ? [x, y + .008, a * 1.14, b * 1.16] : i > 12 ? [x, y, a * 1.1, b * 1.32] : [x, y, a * 1.05, b * 1.05]);
 
+/** seg: số cạnh của mặt cắt. Trên 16 là bản để soi gần, dưới 10 là bản nhìn xa: con kiến chỉ dài vài chục điểm ảnh nên bỏ lông, răng, khớp. */
 export function bodyGeo(caste, seg) {
-  const L = [], b = caste === 'queen' ? C.queen : C.body, S = seg, hi = seg > 16, big = caste === 'soldier', dk = new THREE.Color(C.dark), am = new THREE.Color(0xb8621c);
+  const L = [], b = caste === 'queen' ? C.queen : C.body, S = seg, hi = seg > 16, far = seg < 10, T = far ? 1 : hi ? 7 : 3, big = caste === 'soldier', dk = new THREE.Color(C.dark), am = new THREE.Color(0xb8621c);
   const shade = (c, x, y, z) => { const n = Math.sin(x * 61 + z * 23) * Math.sin(y * 47 + x * 19) * .5 + .5; c.lerp(dk, .10 + .16 * n); if (y < .15) c.lerp(am, Math.min(.5, (.15 - y) * 8)); };
-  const trunk = sweep(TRUNK[caste], S + (S % 2), hi ? 7 : 3, b, null, shade); L.push(trunk);
+  const trunk = sweep(TRUNK[caste], S + (S % 2), T, b, null, shade); L.push(trunk);
   if (caste === 'queen') { L.push(ell(.06, .40, 0, .13, .045, .09, C.queen, S)); for (const s of [1, -1]) L.push(ell(.02, .36, s * .115, .06, .022, .022, 0xb07038, 8)); } // vết cánh đã rụng
-  else for (const s of [1, -1]) L.push(cone([-.070, .195, s * .028], [-.128, .262, s * .040], .015, C.dark, hi ? 10 : 5)); // hai gai lưng
-  const H = CASTE[caste].hip; for (const s of [1, -1]) for (const x of [.115, .04, -.045]) L.push(ell(x * H, .125 * H, s * .050 * H, .036, .052, .030, C.leg, hi ? 14 : 8, .15), ell(x * H, .098 * H, s * .066 * H, .020, .020, .020, C.leg, 8));
+  else for (const s of [1, -1]) L.push(cone([-.070, .195, s * .028], [-.128, .262, s * .040], .015, C.dark, far ? 3 : hi ? 10 : 5)); // hai gai lưng
+  const H = CASTE[caste].hip; for (const s of [1, -1]) for (const x of [.115, .04, -.045]) { L.push(ell(x * H, .125 * H, s * .050 * H, .036, .052, .030, C.leg, far ? 4 : hi ? 14 : 8, .15)); if (!far) L.push(ell(x * H, .098 * H, s * .066 * H, .020, .020, .020, C.leg, 8)); }
   // đầu: hai thuỳ sau, rãnh giữa, thon về phía hàm
   const h = big ? { x: .365, r: .21, y: .235 } : caste === 'queen' ? { x: .425, r: .135, y: .245 } : { x: .30, r: .118, y: .21 }, r = h.r, nod = big ? .32 : .22, notch = big ? .34 : .10;
   const tip = q => { const u = (q[0] - h.x) / r, k = Math.max(0, -u - .15); q[0] += r * notch * k * Math.exp(-((q[2] / r / .30) ** 2)); if (big && q[1] > h.y) q[1] -= r * .10 * Math.exp(-((q[2] / r / .13) ** 2)) * Math.min(1, k * 2.2); const x = q[0] - h.x, y = q[1] - h.y, c = Math.cos(nod), s = Math.sin(nod); q[0] = h.x + x * c + y * s; q[1] = h.y - x * s + y * c; };
   const at = (u, v, w) => { const q = [h.x + u * r, h.y + v * r, w * r]; const x = q[0] - h.x, y = q[1] - h.y, c = Math.cos(nod), s = Math.sin(nod); return [h.x + x * c + y * s, h.y - x * s + y * c, q[2]]; };
-  const head = sweep([[1.02, -.10, .10, .22], [.95, -.08, .26, .42], [.78, -.04, .44, .62], [.45, 0, .62, .78], [.05, .02, .74, .87], [-.38, .04, .77, .90], [-.75, .04, .68, .82], [-1.0, .02, .46, .60], [-1.12, 0, .16, .24]].map(([u, v, a, c]) => [h.x + u * r, h.y + v * r, a * r, c * r]), S + (S % 2) + (hi ? 8 : 2), hi ? 7 : 3, b, tip, (c, x, y, z) => { shade(c, x, y + .2, z); if (x < h.x) c.lerp(dk, Math.min(.4, (h.x - x) / r * .4)); }); L.push(head);
+  const head = sweep([[1.02, -.10, .10, .22], [.95, -.08, .26, .42], [.78, -.04, .44, .62], [.45, 0, .62, .78], [.05, .02, .74, .87], [-.38, .04, .77, .90], [-.75, .04, .68, .82], [-1.0, .02, .46, .60], [-1.12, 0, .16, .24]].map(([u, v, a, c]) => [h.x + u * r, h.y + v * r, a * r, c * r]), S + (S % 2) + (hi ? 8 : 2), T, b, tip, (c, x, y, z) => { shade(c, x, y + .2, z); if (x < h.x) c.lerp(dk, Math.min(.4, (h.x - x) / r * .4)); }); L.push(head);
   const m = r / .118, es = big ? .13 : .20, tooth = (a, c, w) => L.push(cone(a, c, w, C.black, hi ? 8 : 4));
   for (const s of [1, -1]) {
-    const [ex, ey, ez] = at(.22, .20, s * (big ? .82 : .80)); L.push(paint(ell(ex, ey, ez, r * es, r * es * .95, r * es * .55, 0x1c1a1b, hi ? 30 : 9), 0x1c1a1b, (c, x, y) => { const k = Math.sin((x + y * .5) / r * 150) * Math.sin(y / r * 150); if (hi) c.lerp(new THREE.Color(0x77716e), .22 + .3 * k); })); // mắt kép nhiều ô
+    const [ex, ey, ez] = at(.22, .20, s * (big ? .82 : .80)); L.push(paint(ell(ex, ey, ez, r * es, r * es * .95, r * es * .55, 0x1c1a1b, far ? 5 : hi ? 30 : 9), 0x1c1a1b, (c, x, y) => { const k = Math.sin((x + y * .5) / r * 150) * Math.sin(y / r * 150); if (hi) c.lerp(new THREE.Color(0x77716e), .22 + .3 * k); })); // mắt kép nhiều ô
     // hàm hình tam giác, mép trong có răng
-    const p0 = at(.80, -.22, s * .44), p1 = at(1.18, -.34, s * .56), p2 = at(1.52, -.46, s * .34), p3 = at(1.62, -.52, s * .05); L.push(tube([p0, p1, p2, p3], .034 * m, .008 * m, b, hi ? 18 : 8, hi ? 12 : 6)); paint(L[L.length - 1], b, (c, x) => c.lerp(dk, Math.min(.95, .25 + Math.max(0, (x - p0[0]) / (p3[0] - p0[0])))));
-    for (let k = 0; k < 4; k++) tooth(at(1.18 + k * .11, -.36 - k * .04, s * (.44 - k * .10)), at(1.16 + k * .12, -.38 - k * .04, s * (.22 - k * .06)), .010 * m);
+    const p0 = at(.80, -.22, s * .44), p1 = at(1.18, -.34, s * .56), p2 = at(1.52, -.46, s * .34), p3 = at(1.62, -.52, s * .05); L.push(tube([p0, p1, p2, p3], .034 * m, .008 * m, b, far ? 3 : hi ? 18 : 8, far ? 4 : hi ? 12 : 6)); paint(L[L.length - 1], b, (c, x) => c.lerp(dk, Math.min(.95, .25 + Math.max(0, (x - p0[0]) / (p3[0] - p0[0])))));
+    if (!far) for (let k = 0; k < 4; k++) tooth(at(1.18 + k * .11, -.36 - k * .04, s * (.44 - k * .10)), at(1.16 + k * .12, -.38 - k * .04, s * (.22 - k * .06)), .010 * m);
   }
-  { const [x, y] = at(.92, -.16, 0); L.push(ell(x, y, 0, r * .16, r * .20, r * .36, C.leg, hi ? 18 : 8)); } // môi trước
+  if (far) return merge(L); { const [x, y] = at(.92, -.16, 0); L.push(ell(x, y, 0, r * .16, r * .20, r * .36, C.leg, hi ? 18 : 8)); } // môi trước
   L.push(...fuzz(head, hi ? 90 : 14, .036 * (big ? 1.15 : 1), hi ? .0011 : .002, (x, y) => y > h.y - r * .3), ...fuzz(trunk, hi ? 60 : 12, .036, hi ? .0011 : .002, (x, y) => y > .16));
   return merge(L);
 }
@@ -154,6 +155,8 @@ const LEN = [[.30, .33], [.30, .32], [.35, .42]];
 const M = new THREE.Matrix4(), S = new THREE.Matrix4(), T = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
 const A = new THREE.Vector3(), B = new THREE.Vector3(), K = new THREE.Vector3(), D = new THREE.Vector3(), P = new THREE.Vector3(), U = new THREE.Vector3(), W = new THREE.Vector3(), R = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
 
+/** Báo trước là mỗi bản sao có màu riêng, để chất liệu được dựng đúng một lần ngay từ đầu. */
+export const tinted = m => { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); return m; };
 export class AntCrew {
   constructor(scene, max, { seg = 12, shadow = true, bump = null, made = null } = {}) { // made: hình của một loài khác, dựng trong species.js
     this.max = max; this.fit = made ? { worker: made.fit } : CASTE; this.leg = made?.leg || 1; this.legR = made?.legR || 1; const LC = made?.legCol ?? C.leg, FC = made?.legCol ?? 0xa8642a, AC = made?.antCol ?? made?.legCol ?? 0xa05a26;
@@ -166,15 +169,16 @@ export class AntCrew {
       const n = c === 'worker' ? max : Math.min(max, 24), q = CASTE[c];
       add(c, bodyGeo(c, seg), n); add(c + 'G', gasterGeo(q.glen, q.grad, seg, c === 'queen' ? 0x4a1d0e : C.gaster, c === 'queen'), n, shiny);
     }
-    const rad = hi ? 14 : 6, B = (g, n, l) => hi ? bristle(g, n, l) : g;
-    add('femur', B(segGeo([[0, .45], [.06, .8], [.2, 1.2], [.42, 1.42], [.7, 1.08], [.92, .8], [1, .62]], rad, LC), 10, 1.9), max * 6, legM);
-    add('tibia', B(segGeo([[0, .62], [.08, .85], [.45, 1.12], [.8, 1.05], [.96, .85], [1, .5]], rad, LC), 22, 2.3), max * 6, legM);
-    add('thin', segGeo(hi ? beads(5) : [[0, .8], [.5, .9], [1, .4]], rad, FC), max * 6, legM);
-    add('scape', B(segGeo([[0, .7], [.05, .5], [.12, .75], [.7, 1], [.95, 1.1], [1, .6]], rad, LC), 10, 1.9), max * 2, legM);
-    add('fun', segGeo(hi ? beads(11, true) : [[0, .6], [.55, .85], [.62, 1.3], [.9, 1.5], [1, .4]], rad, AC), max * 2, legM);
-    add('load', crumbGeo(), max, new THREE.MeshStandardMaterial({ roughness: .6 }));
+    for (const k in this.m) tinted(this.m[k]); const far = seg < 10, rad = far ? 4 : hi ? 14 : 6, B = (g, n, l) => hi ? bristle(g, n, l) : g;
+    add('femur', B(segGeo(far ? [[0, .6], [.35, 1.4], [1, .65]] : [[0, .45], [.06, .8], [.2, 1.2], [.42, 1.42], [.7, 1.08], [.92, .8], [1, .62]], rad, LC), 10, 1.9), max * 6, legM);
+    add('tibia', B(segGeo(far ? [[0, .75], [.6, 1.1], [1, .6]] : [[0, .62], [.08, .85], [.45, 1.12], [.8, 1.05], [.96, .85], [1, .5]], rad, LC), 22, 2.3), max * 6, legM);
+    add('thin', segGeo(hi ? beads(5) : far ? [[0, .85], [1, .45]] : [[0, .8], [.5, .9], [1, .4]], rad, FC), max * 6, legM);
+    add('scape', B(segGeo(far ? [[0, .6], [1, 1.05]] : [[0, .7], [.05, .5], [.12, .75], [.7, 1], [.95, 1.1], [1, .6]], rad, LC), 10, 1.9), max * 2, legM);
+    add('fun', segGeo(hi ? beads(11, true) : far ? [[0, .6], [.55, .85], [.85, 1.5], [1, .4]] : [[0, .6], [.55, .85], [.62, 1.3], [.9, 1.5], [1, .4]], rad, AC), max * 2, legM);
+    add('load', far ? new THREE.IcosahedronGeometry(1.05, 0) : crumbGeo(), max, new THREE.MeshStandardMaterial({ roughness: .6 })); tinted(this.m.load);
   }
   begin() { for (const k in this.m) this.m[k].count = 0; }
+  show(v) { this.off = !v; if (!v) for (const k in this.m) this.m[k].visible = false; }
   put(k, mat, color) { const o = this.m[k]; if (o.count >= o.instanceMatrix.count) return; o.setMatrixAt(o.count, mat); if (color !== undefined) o.setColorAt(o.count, col.set(color)); o.count++; }
   link(k, a, b, r) { // đặt một đoạn chân từ a tới b (toạ độ thân kiến)
     D.subVectors(b, a); const L = D.length() || 1e-4; D.divideScalar(L);
@@ -228,7 +232,8 @@ export class AntCrew {
       T.makeScale(z2, z2 * .85, z2).setPosition(hx, .17 + z2 * .45, 0); S.multiplyMatrices(M, T); this.put('load', S, a.load);
     }
   }
-  end() { for (const k in this.m) { const o = this.m[k]; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; } }
+  /** Chỉ gửi cho card đồ hoạ những con đang có, bộ phận nào không dùng thì khỏi vẽ. */
+  end() { for (const k in this.m) { const o = this.m[k]; o.visible = !this.off && o.count > 0; if (!o.visible) continue; for (const [a, n] of [[o.instanceMatrix, 16], [o.instanceColor, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * n); a.needsUpdate = true; } } }
 }
 export const STRIDE = .367; // quãng đường thân đi được trong một chu kỳ chân
 export const newAnt = (id, caste = 'worker', scale = 1.25) => ({ id, caste, scale, pos: new THREE.Vector3(), fwd: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), phase: (id * .37) % 1, gait: 0, t: id * 1.7, feel: 0, belly: 0, tilt: 0, load: null });

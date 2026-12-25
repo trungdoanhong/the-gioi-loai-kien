@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Chụp ảnh nhỏ cho các nút</title>
+<style>body{margin:20px;font:16px/1.5 system-ui;background:#f6efe2;color:#35200f}canvas{display:block;max-width:100%;margin:14px 0;background:#fff6e8}</style></head>
+<body><p>Trang này dành cho người sửa app: dựng từng món ăn, thiên địch và loài kiến, chụp lại rồi xếp thành tấm ảnh <b>img/shots.webp</b>. Thứ tự các ô nằm trong js/shots.js.</p><p id="t">Đang chụp…</p>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+import { ORDER, COLS, ROWS } from './js/shots.js';
+import { FOODS } from './js/data.js';
+import { FOES, makeFoe, showcase } from './js/foes.js';
+import { SPECIES, makeSpecies, labFit } from './js/species.js';
+import { makeFood } from './js/foods.js';
+import { AntCrew, newAnt } from './js/ant.js';
+import { studioEnv } from './js/world.js';
+import { settled, setDetail, have } from './js/tex.js';
+const N = 176, BIG = 528, cv = document.createElement('canvas'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.setPixelRatio(1); R.setSize(BIG, BIG, false); R.setClearColor(0, 0); setDetail(8, true, R);
+await have('garden'); const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, .1, 40); S.environment = studioEnv(R); S.add(new THREE.HemisphereLight(0xffffff, 0xb08a60, 1.1)); { const d = new THREE.DirectionalLight(0xfff0d2, 2.6); d.position.set(-3, 6, 4); S.add(d); }
+const ant = (g, o, a) => { const w = new AntCrew(g, 1, { seg: 17, ...o }); w.begin(); w.add(a); w.end(); }, TURN = { chili: .5, cinnamon: .5, cheese: .9, watermelon: .25, apple: .25 }, JOB = {};
+for (const f of FOODS) JOB[f.id] = { x: 0, y: 2.6, z: 3.4, make: g => { const o = makeFood(f.id); o.rotation.y = TURN[f.id] ?? -.35; g.add(o); } };
+for (const f of FOES) JOB[f.id] = { r: .74, at: [f.id === 'f_centipede' ? 0 : .06, .2, 0], x: 1.6, y: 1.9, z: 2.6, make: g => showcase(f.id, makeFoe(f.id, g, false), .6, f.id === 'f_centipede' ? .58 : f.id === 'f_raid' ? .8 : .92) };
+JOB.k_worker = { r: .74, at: [.06, .24, 0], x: 1.6, y: 1.5, z: 2.6, make: g => ant(g, {}, newAnt(1, 'worker', 1.55 * .78)) }; JOB.k_soldier = { r: .74, at: [.1, .24, 0], x: 1.6, y: 1.5, z: 2.6, make: g => ant(g, {}, newAnt(1, 'soldier', .98 * .68)) };
+for (const p of SPECIES) JOB[p.id] = { r: .74, at: [.02, .22, 0], x: 1.6, y: 1.5, z: 2.6, make: g => { const made = makeSpecies(p.id, 17), a = newAnt(1, 'worker', labFit(made) * .84); a.tilt = -(made.tilt || 0); ant(g, { made }, a); } };
+const out = document.createElement('canvas'), G = out.getContext('2d'); out.width = COLS * N; out.height = ROWS * N; G.imageSmoothingQuality = 'high'; document.body.append(out);
+for (const [i, id] of ORDER.entries()) {
+  const J = JOB[id], o = new THREE.Group(); S.add(o); J.make(o); await settled(); let m = J.at && new THREE.Vector3(...J.at), r = J.r; if (!r) { const b = new THREE.Box3().setFromObject(o); m = b.getCenter(new THREE.Vector3()); r = b.getSize(new THREE.Vector3()).length() / 2; }
+  cam.position.set(m.x + r * J.x, m.y + r * J.y, m.z + r * J.z); cam.lookAt(m); cam.updateProjectionMatrix(); R.render(S, cam); G.drawImage(cv, i % COLS * N + 4, Math.floor(i / COLS) * N + 4, N - 8, N - 8); S.remove(o); // chừa 4 điểm quanh mỗi ô để lúc thu nhỏ không lem sang ô bên
+}
+out.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'shots.webp'; a.textContent = `Tải shots.webp (${Math.round(b.size / 1024)} KB), chép vào thư mục img`; const t = document.querySelector('#t'); t.textContent = ''; t.append(a); window.done = true; }, 'image/webp', .8);
+</script></body></html>

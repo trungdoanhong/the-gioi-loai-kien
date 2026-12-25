@@ -15,6 +15,15 @@
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/app.css">
+<!-- Xin trước mọi tệp mà khu vườn cần, để trình duyệt tải cùng một lượt thay vì mở tệp này ra mới biết phải xin tệp kia. Danh sách js do tools-sw.mjs ghi. -->
+<!--JS--><link rel="modulepreload" href="lib/three.core.min.js"><link rel="modulepreload" href="lib/three.module.min.js"><link rel="modulepreload" href="js/ant.js"><link rel="modulepreload" href="js/audio.js"><link rel="modulepreload" href="js/body.js"><link rel="modulepreload" href="js/data.js"><link rel="modulepreload" href="js/foes.js"><link rel="modulepreload" href="js/foods.js"><link rel="modulepreload" href="js/learn.js"><link rel="modulepreload" href="js/main.js"><link rel="modulepreload" href="js/pack.js"><link rel="modulepreload" href="js/pwa.js"><link rel="modulepreload" href="js/rimes.js"><link rel="modulepreload" href="js/shots.js"><link rel="modulepreload" href="js/sim.js"><link rel="modulepreload" href="js/species.js"><link rel="modulepreload" href="js/stage.js"><link rel="modulepreload" href="js/store.js"><link rel="modulepreload" href="js/tale.js"><link rel="modulepreload" href="js/tex.js"><link rel="modulepreload" href="js/vn.js"><link rel="modulepreload" href="js/voices.js"><link rel="modulepreload" href="js/weather.js"><link rel="modulepreload" href="js/world.js"><!--/JS-->
+<link rel="preload" as="image" href="tex/garden.webp">
+<link rel="preload" as="fetch" crossorigin href="tex/top-s.webp" media="(pointer:coarse)">
+<link rel="preload" as="fetch" crossorigin href="tex/wall-s.webp" media="(pointer:coarse)">
+<link rel="preload" as="fetch" crossorigin href="tex/top.webp" media="not all and (pointer:coarse)">
+<link rel="preload" as="fetch" crossorigin href="tex/wall.webp" media="not all and (pointer:coarse)">
+<link rel="preload" as="fetch" crossorigin href="tex/wood.webp">
+<link rel="preload" as="fetch" crossorigin href="audio/voice-index.json">
 </head>
 <body data-mode="feed">
 <canvas id="gl" class="wait" aria-label="Bể kiến 3D"></canvas>
@@ -47,7 +56,7 @@
 <div id="castes" hidden></div>
 <div id="skies" role="group" aria-label="Chọn thời tiết" hidden></div>
 <div id="ghost" hidden></div>
-<div id="start"><h1>Thế giới loài kiến</h1><button type="button" id="play" disabled aria-label="Vào chơi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button><p id="load" role="status">Đang tải giọng đọc</p></div>
+<div id="start"><h1>Thế giới loài kiến</h1><button type="button" id="play" disabled aria-label="Vào chơi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button><p id="load" role="status">Đang mở app</p></div>
 <dialog id="parents" aria-labelledby="pt"><div class="inner">
   <button type="button" id="close" class="round" aria-label="Đóng"></button><h2 id="pt">Góc bố mẹ</h2>
   <div id="report"></div><p id="colony"></p>

@@ -1,35 +1,25 @@
 // Giọng đọc (thu sẵn), bài hát, và tiếng động tổng hợp.
-let ctx, master, index, buf = {}, cache = new Map(), token = 0, now = null, queue = [], running = false, songEl = null;
+import { clips, clipBytes } from './voices.js';
+let ctx, master, token = 0, now = null, queue = [], running = false, songEl = null;
+const raw = new Map(), cache = new Map(); // raw: đoạn đã tải mà chưa giải nén; cache: đoạn đã giải nén, sẵn sàng phát
 export const sound = { on: true };
-export const clips = () => index?.clips || {};
-export const songWords = id => index?.songs[id] || [];
+export { clips, songWords, openVoices, fillVoices } from './voices.js';
 
 export function unlock() {
   if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); master = ctx.createGain(); master.connect(ctx.destination); }
   if (ctx.state !== 'running') ctx.resume();
 }
-export async function loadVoices(progress) {
-  index = await (await fetch('audio/voice-index.json')).json();
-  const total = { vi: 0, en: 0 }; for (const k in index.clips) { const c = index.clips[k]; total[c[0]] = Math.max(total[c[0]], c[1] + c[2]); }
-  const got = { vi: 0, en: 0 }, tell = () => progress((got.vi + got.en) / (total.vi + total.en));
-  await Promise.all(['vi', 'en'].map(async l => {
-    const r = await fetch(`audio/voice-${l}.mp3`); if (!r.ok) throw new Error('voice ' + l);
-    const keep = b => { const h = new Uint8Array(b, 0, Math.min(10, b.byteLength)); buf[l] = h[0] === 73 && h[1] === 68 && h[2] === 51 ? b.slice(10 + (h[6] << 21 | h[7] << 14 | h[8] << 7 | h[9])) : b; }; // bỏ thẻ ID3 nếu tệp bị gắn thêm ở đầu
-    if (!r.body?.getReader) { const b = await r.arrayBuffer(); got[l] = b.byteLength; keep(b); tell(); return; }
-    const rd = r.body.getReader(), parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got[l] += value.length; tell(); }
-    const u = new Uint8Array(got[l]); let o = 0; for (const p of parts) { u.set(p, o); o += p.length; } keep(u.buffer);
-  }));
-}
+/** Tải sẵn vài đoạn sắp đọc tới. Gọi được cả khi bé chưa chạm vào màn hình (lúc đó trình duyệt chưa cho phát tiếng). */
+export function fetchSoon(ids) { for (const id of ids) if (clips()[id] && !raw.has(id) && !cache.has(id)) { const p = clipBytes(id).catch(() => null); raw.set(id, p); p.then(b => b || raw.delete(id)); } }
 function decode(id) {
-  const c = index?.clips[id]; if (!c || !buf[c[0]] || !ctx) return Promise.resolve(null);
-  if (cache.has(id)) return cache.get(id);
-  const p = new Promise(ok => { const s = buf[c[0]].slice(c[1], c[1] + c[2]); const r = ctx.decodeAudioData(s, ok, () => ok(null)); r?.catch?.(() => ok(null)); });
-  cache.set(id, p); if (cache.size > 90) cache.delete(cache.keys().next().value); return p;
+  if (!clips()[id] || !ctx) return Promise.resolve(null); if (cache.has(id)) return cache.get(id);
+  const p = (async () => { try { const b = await (raw.get(id) || clipBytes(id)); raw.delete(id); return b && await new Promise((ok, no) => { ctx.decodeAudioData(b, ok, no)?.catch?.(no); }); } catch { return null; } })();
+  cache.set(id, p); p.then(b => { if (!b && cache.get(id) === p) cache.delete(id); }); if (cache.size > 90) cache.delete(cache.keys().next().value); return p;
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function playClip(id, my, opt = {}) {
-  const b = await decode(id); if (my !== token) return false;
-  const len = index?.clips[id]?.[3] || .6, from = opt.from || 0, dur = Math.max(.08, (opt.to ?? (b ? b.duration : len)) - from);
+  const b = await Promise.race([decode(id), wait(5000)]); if (my !== token) return false; // mạng quá chậm thì bỏ qua tiếng, không bắt bé chờ
+  const len = clips()[id]?.[3] || .6, from = opt.from || 0, dur = Math.max(.08, (opt.to ?? (b ? b.duration : len)) - from);
   opt.onStart?.(id, dur);
   if (b && sound.on) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g); g.connect(master); const t = ctx.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .012); if (opt.to) { g.gain.setValueAtTime(1, t + dur - .03); g.gain.linearRampToValueAtTime(0, t + dur); } s.start(t, from, dur); now = s; }
   const t0 = performance.now(), T = dur * 1000 + (opt.gap ?? 90);
@@ -38,8 +28,8 @@ async function playClip(id, my, opt = {}) {
 }
 /** Đọc ngay một dãy đoạn, ngắt mọi thứ đang đọc. Trả về false nếu bị ngắt giữa chừng. */
 export async function say(ids, opt = {}) {
-  hush(); const my = token; running = true;
-  for (const id of [].concat(ids)) { if (typeof id === 'number') { await wait(id); if (my !== token) return false; continue; } if (!await playClip(id, my, opt)) return false; }
+  hush(); const my = token; running = true; ids = [].concat(ids); for (const id of ids) if (typeof id === 'string') decode(id); // tải và giải nén cả dãy từ đầu để các đoạn nối nhau không bị ngắt
+  for (const id of ids) { if (typeof id === 'number') { await wait(id); if (my !== token) return false; continue; } if (!await playClip(id, my, opt)) return false; }
   if (my === token) { running = false; next(); } return my === token;
 }
 /** Xếp hàng: đọc sau khi câu đang đọc xong. Bỏ qua nếu hàng đã dài. */

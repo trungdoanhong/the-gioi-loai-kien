@@ -108,3 +108,5 @@ export function makeSpecies(id, seg) {
   const end = K[K.length - 1];
   return { body: merge(L), gaster: gaster(s, seg, hi), fit: { gaster: [end[0] + .012, end[1]], ant: H.ant, hip: 1, size: 1 }, leg: s.leg, legR: s.legR, legCol: c.leg, antCol: c.ant, tilt: s.up || 0 };
 }
+/** Độ to vừa khung soi cho mỗi loài, tính theo chiều dài thân. */
+export const labFit = made => { made.body.computeBoundingBox(); made.gaster.computeBoundingBox(); return Math.min(1.42, 1.78 / (made.body.boundingBox.max.x - made.gaster.boundingBox.min.x - made.fit.gaster[0])); };

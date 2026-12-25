@@ -1,88 +1,105 @@
-// Giữ toàn bộ app trong máy để chạy không cần mạng. Danh sách tệp do tools-sw.mjs ghi.
+// Giữ toàn bộ app trong máy để chạy không cần mạng. Danh sách tệp do tools-sw.mjs ghi: [mã nội dung, số KB].
 const FILES = /*FILES*/{
- "index.html": "16a5c74227",
- "manifest.webmanifest": "c81922dbfd",
- "css/app.css": "b8a090d6db",
- "css/fonts.css": "60bf4257e1",
- "fonts/andika-latin-400-normal.woff2": "dd6bb7266c",
- "fonts/andika-latin-700-normal.woff2": "61c90acb5f",
- "fonts/andika-latin-ext-400-normal.woff2": "3b5fd6ac2e",
- "fonts/andika-latin-ext-700-normal.woff2": "60bde176a3",
- "fonts/andika-vietnamese-400-normal.woff2": "656c0fe2f6",
- "fonts/andika-vietnamese-700-normal.woff2": "afbc6f5d03",
- "fonts/baloo-2-latin-ext-wght-normal.woff2": "dfd52ee2e6",
- "fonts/baloo-2-latin-wght-normal.woff2": "26fb4610d4",
- "fonts/baloo-2-vietnamese-wght-normal.woff2": "fb54af34d6",
- "icons/apple-180.png": "e2da95428e",
- "icons/icon-192.png": "b04d1fc03b",
- "icons/icon-512.png": "db9e06c44d",
- "icons/mask-512.png": "1e953cb1f0",
- "img/words-1.webp": "3142907108",
- "img/words-2.webp": "4d9a7f47ea",
- "img/words-3.webp": "f6c4c66302",
- "img/words-4.webp": "3b167616d9",
- "img/words-5.webp": "b496ab2609",
- "img/words-6.webp": "dc22d488ad",
- "js/ant.js": "47a3de3e54",
- "js/audio.js": "1f0f5b5ee0",
- "js/body.js": "eaf1dbbe2b",
- "js/data.js": "923915a252",
- "js/foes.js": "29b93f044a",
- "js/foods.js": "cc71ad34b3",
- "js/learn.js": "f5872485da",
- "js/main.js": "0ccdde6c8c",
- "js/pwa.js": "3a8f3e264d",
- "js/rimes.js": "28e9091b7e",
- "js/sim.js": "cdf1ede99d",
- "js/species.js": "80eef1774f",
- "js/stage.js": "7ef2d8d5f7",
- "js/store.js": "b4b755af16",
- "js/tale.js": "4dfdad6c7f",
- "js/tex.js": "8d312ab3b2",
- "js/vn.js": "bc200c4732",
- "js/weather.js": "a724422c66",
- "js/world.js": "88b432dc19",
- "lib/three.core.min.js": "61ba0df005",
- "lib/three.module.min.js": "e2b5ee6bcc",
- "tex/garden.webp": "afce5817dd",
- "tex/round.webp": "5b2791006e",
- "tex/swatch.webp": "cbc3be6a55",
- "tex/top.webp": "176f0d961d",
- "tex/wall.webp": "8a5f81816e",
- "tex/wood.webp": "ea45e8fe12",
- "audio/song_abc_en.mp3": "a7fcac6444",
- "audio/song_ants_en.mp3": "5f547371ca",
- "audio/song_ants_vi.mp3": "cee9621a6d",
- "audio/song_blend_vi.mp3": "739843f027",
- "audio/voice-en.mp3": "d8869600ab",
- "audio/voice-index.json": "0753769311",
- "audio/voice-vi.mp3": "8b7a340e34"
+ "index.html": ["c6548941d2",11],
+ "manifest.webmanifest": ["c81922dbfd",1],
+ "css/app.css": ["88794c49a2",29],
+ "css/fonts.css": ["cf3f85631e",4],
+ "fonts/andika-latin-400-normal.woff2": ["dd6bb7266c",19],
+ "fonts/andika-latin-700-normal.woff2": ["61c90acb5f",20],
+ "fonts/andika-latin-ext-400-normal.woff2": ["3b5fd6ac2e",80],
+ "fonts/andika-latin-ext-700-normal.woff2": ["60bde176a3",80],
+ "fonts/andika-vietnamese-400-normal.woff2": ["656c0fe2f6",9],
+ "fonts/andika-vietnamese-700-normal.woff2": ["afbc6f5d03",9],
+ "fonts/baloo-2-latin-ext-wght-normal.woff2": ["dfd52ee2e6",27],
+ "fonts/baloo-2-latin-wght-normal.woff2": ["26fb4610d4",33],
+ "fonts/baloo-2-vietnamese-wght-normal.woff2": ["fb54af34d6",10],
+ "icons/apple-180.png": ["e2da95428e",27],
+ "icons/icon-192.png": ["b04d1fc03b",30],
+ "icons/icon-512.png": ["db9e06c44d",143],
+ "icons/mask-512.png": ["1e953cb1f0",121],
+ "img/nav.webp": ["4a2e014669",19],
+ "img/shots.webp": ["8fce6c9845",157],
+ "img/words-1.webp": ["3142907108",325],
+ "img/words-2.webp": ["4d9a7f47ea",316],
+ "img/words-3.webp": ["f6c4c66302",240],
+ "img/words-4.webp": ["3b167616d9",245],
+ "img/words-5.webp": ["b496ab2609",267],
+ "img/words-6.webp": ["dc22d488ad",276],
+ "js/ant.js": ["e93c98a9eb",24],
+ "js/audio.js": ["6146d58971",9],
+ "js/body.js": ["eaf1dbbe2b",3],
+ "js/data.js": ["923915a252",22],
+ "js/foes.js": ["200864bb1b",33],
+ "js/foods.js": ["e137d79b0e",22],
+ "js/learn.js": ["f5872485da",33],
+ "js/main.js": ["4cc860f540",60],
+ "js/pack.js": ["26e7c38bdf",6],
+ "js/pwa.js": ["fe2408309a",7],
+ "js/rimes.js": ["28e9091b7e",11],
+ "js/shots.js": ["a4047cf2bf",1],
+ "js/sim.js": ["9bf8c95df2",63],
+ "js/species.js": ["32977f6099",22],
+ "js/stage.js": ["22d253e9e8",6],
+ "js/store.js": ["b4b755af16",2],
+ "js/tale.js": ["57b00094ac",23],
+ "js/tex.js": ["9965edbcd9",10],
+ "js/vn.js": ["bc200c4732",4],
+ "js/voices.js": ["4e9d7de418",4],
+ "js/weather.js": ["a724422c66",49],
+ "js/world.js": ["9310dd6353",22],
+ "lib/three.core.min.js": ["61ba0df005",373],
+ "lib/three.module.min.js": ["e2b5ee6bcc",331],
+ "tex/garden.webp": ["afce5817dd",27],
+ "tex/round.webp": ["5b2791006e",143],
+ "tex/swatch.webp": ["cbc3be6a55",126],
+ "tex/top-s.webp": ["2e208b7555",92],
+ "tex/top.webp": ["176f0d961d",317],
+ "tex/wall-s.webp": ["6b7bca555d",97],
+ "tex/wall.webp": ["8a5f81816e",348],
+ "tex/wood.webp": ["ea45e8fe12",59],
+ "audio/song_abc_en.mp3": ["a7fcac6444",759],
+ "audio/song_ants_en.mp3": ["5f547371ca",759],
+ "audio/song_ants_vi.mp3": ["cee9621a6d",759],
+ "audio/song_blend_vi.mp3": ["739843f027",759],
+ "audio/voice-en.mp3": ["d8869600ab",5345],
+ "audio/voice-index.json": ["0753769311",62],
+ "audio/voice-vi.mp3": ["8b7a340e34",9768]
 }/*END*/;
-const CACHE = 'the-gioi-loai-kien', ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f]}`;
+const CACHE = 'the-gioi-loai-kien', ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f][0]}`, size = list => list.reduce((n, f) => n + FILES[f][1], 0);
+// Lần đầu vào trang chỉ chờ phần đủ để vào khu vườn. Tranh, giọng đọc và bài hát (17 MB) tải tiếp phía sau, đứt giữa chừng thì lần mở sau tải nốt.
+const later = f => /^img\/words/.test(f) ? 1 : /^audio\/voice-.*mp3$/.test(f) ? 2 : /^audio\/.*mp3$/.test(f) ? 3 : 0;
+const ALL = Object.keys(FILES).sort((a, b) => later(a) - later(b)), CORE = ALL.filter(f => !later(f));
 
 async function tell(m) { for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(m); }
 /** Mã của tệp vừa tải phải khớp danh sách. Mạng chập chờn hay trang chào của wifi công cộng có thể trả về nội dung khác. */
 const code = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 5).map(x => x.toString(16).padStart(2, '0')).join('');
+/** Lượt đầu hỏi đúng địa chỉ mà trang dùng: trang vừa tải xong thì lấy lại từ máy, khỏi tải hai lần. Sai mã thì mới xin bản khác. */
 async function grab(cache, f) {
-  if (await cache.match(key(f))) return;
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(i ? `${key(f)}&r=${i}${Date.now()}` : key(f), { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status);
-      if (await code(await r.clone().arrayBuffer()) !== FILES[f]) throw new Error(f + ' chưa đúng bản'); return await cache.put(key(f), r);
-    } catch (e) { if (i >= 2) throw e; }
+      const r = await (i ? fetch(i > 1 ? `${key(f)}&r=${i}${Date.now()}` : key(f), { cache: 'no-cache' }) : fetch(ROOT + f, { priority: 'low' })); if (!r.ok) throw new Error(f + ' ' + r.status);
+      if (await code(await r.clone().arrayBuffer()) !== FILES[f][0]) throw new Error(f + ' chưa đúng bản'); return await cache.put(key(f), r);
+    } catch (e) { if (i >= 3) throw e; }
   }
 }
+/** Tải những tệp trong danh sách mà máy chưa có, ba tệp một lúc. */
+async function pull(list) {
+  const cache = await caches.open(CACHE), have = new Set((await cache.keys()).map(r => r.url)), need = list.filter(f => !have.has(key(f))), of = size(ALL); let n = size(ALL.filter(f => have.has(key(f)))), at = 0;
+  const run = async () => { while (at < need.length) { const f = need[at++]; await grab(cache, f); n += FILES[f][1]; tell({ t: 'got', n, of }); } };
+  await Promise.all([run(), run(), run()]);
+}
 self.addEventListener('install', e => e.waitUntil((async () => {
-  const cache = await caches.open(CACHE), list = Object.keys(FILES); let n = 0, at = 0;
-  const run = async () => { while (at < list.length) { await grab(cache, list[at++]); tell({ t: 'got', n: ++n, of: list.length }); } };
-  try { await Promise.all([run(), run(), run()]); } catch (err) { tell({ t: 'fail' }); throw err; }
+  try { await pull(self.registration.active ? ALL : CORE); } catch (err) { tell({ t: 'fail' }); throw err; } // máy đang có bản cũ thì tải đủ hết rồi mới đổi
   await self.skipWaiting(); // tải đủ rồi thì dùng luôn, không chờ đóng hết các cửa sổ app đang mở
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  const cache = await caches.open(CACHE), keep = new Set(Object.keys(FILES).map(key));
+  const cache = await caches.open(CACHE), keep = new Set(ALL.map(key));
   for (const r of await cache.keys()) if (!keep.has(r.url)) await cache.delete(r);
   await self.clients.claim();
 })()));
+/** Trang mở xong thì nhờ tải nốt phần còn thiếu, đủ hết thì báo lại. */
+let rest = null;
+self.addEventListener('message', e => { if (e.data?.t === 'rest') e.waitUntil(rest ||= pull(ALL).then(() => tell({ t: 'all' }), () => tell({ t: 'fail' })).finally(() => { rest = null; })); });
 
 /** Safari chỉ phát nhạc khi được trả lời đúng từng đoạn (mã 206). */
 async function part(res, range) {

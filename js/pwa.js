@@ -27,11 +27,21 @@ function draw() {
   if (installed()) add('<p>App đã được cài và đang chạy từ màn hình chính.</p>');
   else if (ask) { add('<p>Cài xong, app nằm ở màn hình chính như mọi app khác.</p>'); const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.id = 'install'; b.innerHTML = '<span>Cài app</span>'; b.onclick = async () => { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => 0); draw(); }; box.append(b); }
   else add(steps());
-  add(`<p id="offline" role="status">${ready ? 'Đã tải đủ. App chạy được cả khi không có mạng.' : failed ? 'Chưa tải đủ để chạy khi không có mạng. Hãy mở lại app lúc có mạng.' : total ? `Đang tải để chạy không cần mạng: ${Math.round(100 * done / total)}%. Cứ để app mở.` : 'Lần đầu mở cần có mạng để tải khoảng 18 MB.'}</p>`);
+  add(`<p id="offline" role="status">${ready ? 'Đã tải đủ. App chạy được cả khi không có mạng.' : failed ? 'Chưa tải đủ để chạy khi không có mạng. Hãy mở lại app lúc có mạng.' : total ? `Đang tải để chạy không cần mạng: ${Math.round(100 * done / total)}%. Cứ để app mở.` : 'Vào chơi được ngay. App tự tải thêm khoảng 18 MB phía sau, tải xong thì chạy được cả khi không có mạng.'}</p>`);
 }
-async function go() { try { const r = await sw.register('sw.js', { updateViaCache: 'none' }); if (fresh.had) r.update().catch(() => 0); if (r.active) ready = true; draw(); sw.ready.then(() => { ready = true; draw(); }); navigator.storage?.persist?.().catch(() => 0); } catch { failed = true; draw(); } }
-sw?.addEventListener('message', e => { const m = e.data || {}; if (m.t === 'got') { done = m.n; total = m.of; failed = false; } else if (m.t === 'fail') failed = !ready; draw(); });
-if (sw) fresh.had || document.readyState === 'complete' ? go() : addEventListener('load', go);
+/** Giọng đọc đã nằm trong máy hay chưa. true: máy đã giữ đủ mọi tệp. false: máy không giữ được, trang phải tự tải. */
+let settle; export const kept = new Promise(ok => { settle = ok; }); if (!sw) settle(false);
+let went = false, heard = 0;
+async function go() { if (went) return; went = true; try { const r = await sw.register('sw.js', { updateViaCache: 'none' }); if (fresh.had) r.update().catch(() => 0); } catch { failed = true; settle(false); draw(); } }
+sw?.addEventListener('message', e => {
+  const m = e.data || {}; heard = Date.now(); if (m.t === 'got') { done = m.n; total = m.of; failed = false; } else if (m.t === 'all') { ready = true; failed = false; settle(true); } else if (m.t === 'fail') { failed = !ready; settle(false); } draw();
+});
+if (fresh.had) go();
+/** Gọi khi khu vườn đã hiện ra. Lần đầu vào trang thì từ lúc này mới bắt đầu cài phần chạy không cần mạng, để không giành mạng với chính trang. Các lần sau thì xem còn thiếu tệp nào thì tải nốt. */
+export function keep() {
+  if (!sw) return; go(); const ask = () => sw.ready.then(r => r.active?.postMessage({ t: 'rest' })).catch(() => 0); ask(); sw.addEventListener('controllerchange', ask); navigator.storage?.persist?.().catch(() => 0);
+  const t = setInterval(() => { if (ready) clearInterval(t); else if (!document.hidden && Date.now() - heard > 45000) ask(); }, 60000); // trình duyệt có thể cho phần chạy nền nghỉ giữa chừng: im lâu thì nhờ tải tiếp
+}
 addEventListener('beforeinstallprompt', e => { if (!sw) return; e.preventDefault(); ask = e; draw(); }); addEventListener('appinstalled', () => { ask = null; draw(); });
 
 /** idle(): bé chưa vào chơi. tell(): báo trên màn chờ là đang mở bản mới. */

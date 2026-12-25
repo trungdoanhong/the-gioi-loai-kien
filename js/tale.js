@@ -2,6 +2,7 @@
 // gắn nhãn lên con vật đang được kể. Trong lúc đọc, đàn kiến chờ một nhịp (colony.hold) để việc xảy ra không chạy trước lời kể.
 import * as A from './audio.js';
 import { el, ico } from './learn.js';
+import { shot } from './shots.js';
 
 // Mỗi bước: [con vật trong hình, lời tiếng Việt, lời tiếng Anh]. Tiếng thu sẵn có mã <ngôn ngữ>_ft_<thiên địch>_<bước>.
 // a: tới nơi, b: kiến thợ báo tin, c: kiến lính hoặc bạn bè tới giúp, d: một bạn gặp nạn, e: được cứu, g: tự thoát ra, w: đuổi được kẻ thù, l: kẻ thù tự bỏ đi
@@ -68,7 +69,7 @@ export const SKY_SAY = ['Bé chọn một kiểu thời tiết nhé! Cùng xem �
 const $ = s => document.querySelector(s), cap = t => t[0].toUpperCase() + t.slice(1);
 
 /** Thẻ ghi chú: hình, tên, lời kể. Chữ sáng theo tiếng đọc, chạm vào thẻ thì đọc lại. Dùng chung cho chuyện thiên địch và màn Thời tiết.
- *  app: { langs(), thumbs, resized() } */
+ *  app: { langs(), resized() } */
 export function makeNote(app) {
   const box = $('#note'), body = el('button', 'say'), face = el('span', 'face'), lines = el('span', 'lines'), tabs = el('span', 'tabs'), shut = el('button', 'round shut', ico('x'));
   shut.setAttribute('aria-label', 'Đóng ghi chú'); body.append(face, lines); box.append(body, tabs, shut); let cur = null, tall = 0;
@@ -76,7 +77,7 @@ export function makeNote(app) {
   body.onclick = () => { A.sfx.tap(); (N.onAgain || N.read)(); }; shut.onclick = () => { A.sfx.tap(); N.onShut?.(); };
   /** s: { pic: mã ảnh nhỏ hoặc phần tử, name: [vi, en], vi, en, clip, head: mã tiếng đọc tên, fresh: tính lại chiều cao thẻ }, list: các mục chuyển qua lại [{ vi, en, on, go }] */
   N.show = (s, list = []) => {
-    cur = s; face.textContent = lines.textContent = tabs.textContent = ''; let p = s.pic; if (typeof p === 'string') { const src = app.thumbs[p]; p = document.createElement('canvas'); p.width = p.height = 176; if (src) p.getContext('2d').drawImage(src, 0, 0); } if (p) face.append(p);
+    cur = s; face.textContent = lines.textContent = tabs.textContent = ''; const p = typeof s.pic === 'string' ? shot(s.pic) : s.pic; if (p) face.append(p);
     for (const l of app.langs()) { const n = el('small', l); n.lang = l; n.textContent = cap(s.name[l === 'vi' ? 0 : 1]); face.append(n); }
     app.langs().forEach((l, i) => { const e = el('span', `ln ${l}${i ? '' : ' on'}`); e.lang = l; s[l].split(/\s+/).forEach((w, k) => { if (k) e.append(' '); const b = el('b', 'word'); b.textContent = w; e.append(b); }); lines.append(e); });
     for (const t of list) { const b = el('button', t.on ? 'on' : ''); b.textContent = app.langs()[0] === 'vi' ? t.vi : t.en; b.setAttribute('aria-pressed', !!t.on); b.onclick = () => { A.sfx.tap(); t.go(); }; tabs.append(b); } tabs.hidden = !list.length;
@@ -127,7 +128,7 @@ const FLAG = { // nhãn trên sân kiến
   run: ['kiến thợ báo tin', 'messenger'], smell: ['mùi báo động', 'alarm smell'], sold: ['kiến lính', 'soldier ant'], caught: ['bạn bị bắt', 'caught!'], slip: ['bạn trượt chân', 'slipped!'], pull: ['kiến kéo bạn lên', 'helper'] };
 const HOT = { a: ['foe'], b: ['run', 'smell'], c: ['sold', 'pull'], d: ['prey', 'foe'], e: ['prey'], g: ['prey'], w: ['sold'], l: ['foe'], s: ['foe'] };
 
-/** app: { langs(), thumbs, colony, flags: nhãn dùng chung, here(): đang ở sân kiến, info: tên các con vật } */
+/** app: { langs(), colony, flags: nhãn dùng chung, here(): đang ở sân kiến, info: tên các con vật } */
 export function makeTale(app, note) {
   const { colony } = app, Q = []; let cur = null, last = null, after = 0;
   const T = { get busy() { return !!cur || Q.length > 0; } };

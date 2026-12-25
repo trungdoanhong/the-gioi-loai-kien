@@ -8,7 +8,7 @@ const mats = {};
 const mat = k => mats[k] ||= ({
   matte: () => PM({ roughness: .75 }), wet: () => PM({ roughness: .42, clearcoat: .15, clearcoatRoughness: .4 }), gloss: () => PM({ roughness: .3, clearcoat: .8, clearcoatRoughness: .12 }),
   sugar: () => PM({ roughness: .3, clearcoat: .4, clearcoatRoughness: .3 }), grape: () => PM({ roughness: .5, clearcoat: .45, clearcoatRoughness: .35, sheen: .5, sheenColor: 0x9c93c9, sheenRoughness: .5 }),
-  round: () => PM({ map: tex('round'), bumpMap: tex('round'), bumpScale: 1.6, roughness: .34, clearcoat: .45, clearcoatRoughness: .28 }),
+  round: () => PM({ map: tex('round').map, bumpMap: tex('round').map, bumpScale: 1.6, roughness: .34, clearcoat: .45, clearcoatRoughness: .28 }),
   crumb: () => tri(PM({ roughness: .95 }), tex('swatch', 0), .8, .10), crust: () => tri(PM({ roughness: .8 }), tex('swatch', 1), .7, .06), cheese: () => tri(PM({ roughness: .45, clearcoat: .15, clearcoatRoughness: .5 }), tex('swatch', 2), .55, .03),
   egg: () => tri(PM({ roughness: .9 }), tex('swatch', 3), .75, .12), shrimp: () => tri(PM({ roughness: .3, clearcoat: .5, clearcoatRoughness: .25 }), tex('swatch', 4), .7, .03), peanut: () => tri(PM({ roughness: .5, clearcoat: .2, clearcoatRoughness: .4 }), tex('swatch', 5), .6, .05),
   bark: () => tri(PM({ roughness: .9, side: THREE.DoubleSide }), tex('swatch', 6), .8, .10), corn: () => tri(PM({ roughness: .35, clearcoat: .5, clearcoatRoughness: .2 }), tex('swatch', 7), .6, .03), shell: () => tri(PM({ roughness: .35, clearcoat: .45, clearcoatRoughness: .25 }), tex('swatch', 8), .9, .05)

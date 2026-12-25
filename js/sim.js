@@ -1,7 +1,7 @@
 // Hành vi đàn kiến. Kiến đi dạo, ngửi thấy mùi, sờ thử, rồi tuỳ món mà uống, cắn, khiêng, bỏ đi hoặc tránh xa.
 // Con nào tìm thấy đồ ngon thì vừa về vừa rải mùi, và gọi thêm bạn ra theo đường mùi đó.
 import * as THREE from '../lib/three.module.min.js';
-import { AntCrew, newAnt, STRIDE, CASTE } from './ant.js';
+import { AntCrew, newAnt, STRIDE, CASTE, tinted } from './ant.js';
 import { ROOMS, NODES, route, ground, DOOR, WALL, TANK } from './world.js';
 import { makeFood, FACTOR, SIZES, PHYS, shape, bite, takeGrains, wrinkle, pierce, split, flatten, rehull, freeFood } from './foods.js';
 import { poly, disc, edge, overlap } from './body.js';
@@ -33,7 +33,7 @@ export const SKY = {
 export class Colony {
   constructor(scene, world, save, on) {
     this.scene = scene; this.world = world; this.on = on; this.foods = []; this.trailDots = []; this.time = 0; this.speed = 1; this.showTrail = true;
-    this.crew = new AntCrew(scene, MAX_ANTS + 10); this.ants = []; this.uid = 1; this.guests = []; this.sky = CALM; this.skyId = null; this.gust = 0; this.clods = []; this.babyAt = 'r_nursery'; this.work = false;
+    this.far = new AntCrew(scene, MAX_ANTS + 10, { seg: 8 }); this.near = null; this.ants = []; this.uid = 1; this.guests = []; this.sky = CALM; this.skyId = null; this.gust = 0; this.clods = []; this.babyAt = 'r_nursery'; this.work = false;
     this.stores = save.stores || [['rice', 0xfaf6e8], ['sesame', 0xe9cf96], ['corn', 0xf6c22d], ['rice', 0xfaf6e8], ['bread', 0xd9a766], ['rice', 0xfaf6e8], ['sesame', 0xe9cf96], ['corn', 0xf6c22d]].map(x => x[1]);
     this.sweet = save.sweet ?? 6; this.protein = save.protein ?? 5; this.born = save.born || 0; this.brood = [];
     const n = Math.min(MAX_ANTS - 1, Math.max(24, save.ants || 28));
@@ -44,10 +44,10 @@ export class Colony {
     for (let i = 0; i < 6; i++) { const a = this.ants[this.ants.length - 1 - i]; a.layer = 'top'; a.state = 'wander'; a.x = rnd(-14, 14); a.z = rnd(-4, 5); a.patience = rnd(15, 45); }
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.sc = new THREE.Vector3(); this.cc = new THREE.Color(); this.e = new THREE.Euler();
     const tg = new THREE.CircleGeometry(.13, 10).rotateX(-Math.PI / 2);
-    this.trail = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false }), 700); this.trail.count = 0; this.trail.frustumCulled = false; scene.add(this.trail);
+    this.trail = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false }), 700); this.trail.count = 0; this.trail.frustumCulled = false; scene.add(tinted(this.trail));
     this.rocks = world.obst.map(o => disc(o.x, o.z, o.r * .92)); this.door = disc(HX, HZ, 2.7); this.bits = [];
-    this.bitM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .7 }), 220); this.bitM.count = 0; this.bitM.frustumCulled = false; this.bitM.castShadow = true; scene.add(this.bitM);
-    this.clodM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), 60); this.clodM.count = 0; this.clodM.frustumCulled = false; this.clodM.castShadow = this.clodM.receiveShadow = true; scene.add(this.clodM);
+    this.bitM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .7 }), 220); this.bitM.count = 0; this.bitM.frustumCulled = false; this.bitM.castShadow = true; scene.add(tinted(this.bitM));
+    this.clodM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), 60); this.clodM.count = 0; this.clodM.frustumCulled = false; this.clodM.castShadow = this.clodM.receiveShadow = true; scene.add(tinted(this.clodM));
     this.hold = null; this.foes = new Foes(this, scene); this.threat = save.threat || 0; this.guardT = 0;
     this.sched = 0; this.brewT = 0; this.drawBrood(); this.drawStores();
   }
@@ -154,7 +154,14 @@ export class Colony {
     for (const a of this.ants) { const step = a.layer === 'nest' ? deep : pace; a.t += step; const x0 = a.pos.x, y0 = a.pos.y, z0 = a.pos.z; if (a.layer === 'top') this.stepTop(a, step); else if (a.layer === 'nest') this.stepNest(a, step); else this.stepDoor(a, step); const moved = Math.min(.4, Math.hypot(a.pos.x - x0, a.pos.y - y0, a.pos.z - z0)); a.phase += (a.back ? -1 : 1) * moved / (STRIDE * a.scale * CASTE[a.caste].size); a.gait += ((moved > step * .12 ? 1 : 0) - a.gait) * Math.min(1, dt * 9); }
     this.stepClods(dt); this.foes.step(dt); this.watchOut(dt); this.separate(); this.stepBrood(dt); this.stepTrail(dt);
   }
-  draw() { const c = this.crew; c.begin(); for (const a of this.ants) c.add(a); for (const a of this.guests) c.add(a); c.end(); this.foes.draw(); }
+  /** Dựng bản kiến nhiều chi tiết, dùng khi con kiến hiện to trên màn hình. Gọi sau khi khu vườn đã hiện. */
+  detail() { return this.near ||= new AntCrew(this.scene, MAX_ANTS + 10); }
+  /** px: số điểm ảnh của một đơn vị dài khi đứng cách máy quay một đơn vị. Con nào hiện ngắn hơn 64 điểm ảnh thì vẽ bằng bản ít mặt, nhìn không khác mà nhẹ hơn sáu lần. */
+  draw(cam, px) {
+    const F = this.far, N = this.near; F.begin(); N?.begin();
+    for (const L of [this.ants, this.guests]) for (const a of L) (N && a.scale * CASTE[a.caste].size * px > 64 * cam.position.distanceTo(a.pos) ? N : F).add(a);
+    F.end(); N?.end(); this.foes.draw();
+  }
   schedule() {
     this.moveBabies(); if (this.work && this.sky.soil) this.sendDiggers(this.sky.soil); if (!this.sky.out) return;
     const top = this.ants.filter(a => (a.layer !== 'nest' || a.job === 'out') && a.clod === undefined); let need = this.sky.out;

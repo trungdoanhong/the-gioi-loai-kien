@@ -82,7 +82,7 @@ class Antlion {
   show(v) { this.g.visible = v; }
 }
 // ---------- Kiến lửa ----------
-class Raiders { constructor(scene, hi, n = 7) { this.crew = new AntCrew(scene, n, { seg: hi ? 44 : 12, made: makeSpecies('s_fire', hi ? 44 : 12) }); } show(v) { for (const k in this.crew.m) this.crew.m[k].visible = v; } }
+class Raiders { constructor(scene, hi, n = 7) { this.crew = new AntCrew(scene, n, { seg: hi ? 44 : 12, made: makeSpecies('s_fire', hi ? 44 : 12) }); } show(v) { this.crew.show(v); } }
 
 export const makeFoe = (id, scene, hi) => new { f_spider: Spider, f_raid: Raiders, f_centipede: Centipede, f_antlion: Antlion }[id](scene, hi);
 /** Tạo dáng đứng yên, dùng cho màn Soi và ảnh nhỏ trong khay. */
