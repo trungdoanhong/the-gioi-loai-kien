@@ -142,10 +142,10 @@ export function makeLearn(app) { // app: {stage, langs(), box(), earn(kind,id), 
 
   // ---------- Thanh điệu ----------
   // Đường cao độ, vẽ theo số đo giọng đọc trong app (giọng Bắc). Trục ngang là thời gian, trục dọc là độ cao của giọng (thang nhạc, 110 đến 360 Hz).
-  // hỏi và ngã: chữ M thứ hai là sau chỗ giọng nghẹn lại; nặng: ngắn, tắt đột ngột.
+  // hỏi: liền một nét, xuống trầm rồi lên nhẹ. ngã: chữ M thứ hai là sau chỗ giọng nghẹn lại. nặng: ngắn, tắt đột ngột.
   const CONTOUR = {
     ngang: ['M8 29 C30 27 60 27 92 29'], huyen: ['M8 42 C34 45 66 52 92 61'], sac: ['M8 45 C32 47 46 45 56 38 C70 28 80 14 92 7'],
-    hoi: ['M8 43 C22 44 32 49 41 58 C49 66 57 66 66 57 C75 48 83 40 92 34'], nga: ['M8 37 C18 37 26 33 36 33', 'M60 26 C71 23 82 17 92 10'], nang: ['M8 43 C22 45 36 49 48 57']
+    hoi: ['M8 37 C20 37 32 42 42 48 C50 53 55 59.5 62 59.5 C71 59.5 80 48 92 42'], nga: ['M8 37 C18 37 26 33 36 33', 'M60 26 C71 23 82 17 92 10'], nang: ['M8 43 C22 45 36 49 48 57']
   }, STOP = { nga: [48, 31], nang: [53, 60] };
   const chart = id => `<svg viewBox="0 0 100 74" aria-hidden="true"><g class="staff"><path d="M4 10H96M4 27H96M4 44H96M4 61H96"/></g>${CONTOUR[id].map(d => `<path class="road" d="${d}"/>`).join('')}${CONTOUR[id].map(d => `<path class="line" d="${d}"/>`).join('')}${STOP[id] ? `<circle class="stop" cx="${STOP[id][0]}" cy="${STOP[id][1]}" r="3.6"/>` : ''}</svg>`;
   let ts0 = 0;
