@@ -3,6 +3,14 @@ const own = /\.github\.io$/.test(location.hostname) || ['localhost', '127.0.0.1'
 const installed = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
 const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua), inApp = /FBAN|FBAV|Zalo|Instagram|Line\//i.test(ua);
 let ask = null, box = null, done = 0, total = 0, ready = false, failed = false;
+const sw = own ? navigator.serviceWorker : null, fresh = { had: !!sw?.controller, due: false, left: 0, look: Date.now(), idle: () => true, tell: () => 0 };
+// Bản mới tải xong thì có hiệu lực ngay. Bé chưa vào chơi: mở lại trang để dùng luôn. Đang chơi: để lần mở sau, hoặc khi bé rời app hơn 5 phút rồi quay lại.
+// Lần đầu vào trang thì chưa có bản cũ nên không cần mở lại.
+sw?.addEventListener('controllerchange', () => { if (fresh.had) { fresh.due = true; if (fresh.idle()) { fresh.tell(); location.reload(); } } fresh.had = true; });
+if (sw) document.addEventListener('visibilitychange', () => {
+  const now = Date.now(); if (document.hidden) { fresh.left = now; return; } if (fresh.due && now - fresh.left > 3e5) { location.reload(); return; }
+  if (now - fresh.look > 36e5) { fresh.look = now; sw.getRegistration().then(r => r?.update()).catch(() => 0); } // app để mở lâu ngày: mỗi giờ hỏi bản mới một lần
+});
 
 const SHARE = '<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M7 11H5v10h14V11h-2"/></svg>';
 function steps() {
@@ -19,10 +27,10 @@ function draw() {
   else add(steps());
   add(`<p id="offline" role="status">${ready ? 'Đã tải đủ. App chạy được cả khi không có mạng.' : failed ? 'Chưa tải đủ để chạy khi không có mạng. Hãy mở lại app lúc có mạng.' : total ? `Đang tải để chạy không cần mạng: ${Math.round(100 * done / total)}%. Cứ để app mở.` : 'Lần đầu mở cần có mạng để tải khoảng 18 MB.'}</p>`);
 }
-export function pwa(place) {
-  if (!own || !('serviceWorker' in navigator)) return; box = document.createElement('div'); box.id = 'pwa'; place.before(box); draw();
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; draw(); }); addEventListener('appinstalled', () => { ask = null; draw(); });
-  navigator.serviceWorker.addEventListener('message', e => { const m = e.data || {}; if (m.t === 'got') { done = m.n; total = m.of; failed = false; } else if (m.t === 'fail') failed = !ready; draw(); });
-  const go = async () => { try { const r = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); if (r.active) ready = true; draw(); navigator.serviceWorker.ready.then(() => { ready = true; draw(); }); navigator.storage?.persist?.().catch(() => 0); } catch { failed = true; draw(); } };
-  document.readyState === 'complete' ? go() : addEventListener('load', go);
-}
+async function go() { try { const r = await sw.register('sw.js', { updateViaCache: 'none' }); if (fresh.had) r.update().catch(() => 0); if (r.active) ready = true; draw(); sw.ready.then(() => { ready = true; draw(); }); navigator.storage?.persist?.().catch(() => 0); } catch { failed = true; draw(); } }
+sw?.addEventListener('message', e => { const m = e.data || {}; if (m.t === 'got') { done = m.n; total = m.of; failed = false; } else if (m.t === 'fail') failed = !ready; draw(); });
+if (sw) fresh.had || document.readyState === 'complete' ? go() : addEventListener('load', go);
+addEventListener('beforeinstallprompt', e => { if (!sw) return; e.preventDefault(); ask = e; draw(); }); addEventListener('appinstalled', () => { ask = null; draw(); });
+
+/** idle(): bé chưa vào chơi. tell(): báo trên màn chờ là đang mở bản mới. */
+export function pwa(place, idle, tell) { if (!sw) return; Object.assign(fresh, { idle, tell }); box = document.createElement('div'); box.id = 'pwa'; place.before(box); draw(); }

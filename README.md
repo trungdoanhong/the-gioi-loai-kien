@@ -9,7 +9,7 @@ Bể nuôi kiến 3D cho bé khoảng 5 tuổi. Bé cho kiến ăn, nhìn vào t
 - **Android:** mở link bằng Chrome, chạm nút ba chấm, chọn “Thêm vào màn hình chính”, rồi chọn Cài đặt.
 - **iPhone, iPad:** mở link bằng Safari, chạm nút Chia sẻ, chọn “Thêm vào MH chính”, rồi chạm Thêm.
 
-Lần đầu mở cần có mạng để tải khoảng 18 MB. Sau đó app chạy được cả khi không có mạng.
+Lần đầu mở cần có mạng để tải khoảng 18 MB. Sau đó app chạy được cả khi không có mạng. Khi có bản mới, app tự lấy về ở lần mở có mạng tiếp theo.
 
 ## Chạy thử trên máy tính
 

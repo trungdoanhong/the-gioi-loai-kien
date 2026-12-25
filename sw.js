@@ -30,8 +30,8 @@ const FILES = /*FILES*/{
  "js/foes.js": "29b93f044a",
  "js/foods.js": "cc71ad34b3",
  "js/learn.js": "f5872485da",
- "js/main.js": "44b66cf5ca",
- "js/pwa.js": "3c6b8ff469",
+ "js/main.js": "0ccdde6c8c",
+ "js/pwa.js": "a6e790e538",
  "js/rimes.js": "28e9091b7e",
  "js/sim.js": "cdf1ede99d",
  "js/species.js": "80eef1774f",
@@ -61,14 +61,22 @@ const FILES = /*FILES*/{
 const CACHE = 'the-gioi-loai-kien', ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f]}`;
 
 async function tell(m) { for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(m); }
+/** Mã của tệp vừa tải phải khớp danh sách. Mạng chập chờn hay trang chào của wifi công cộng có thể trả về nội dung khác. */
+const code = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 5).map(x => x.toString(16).padStart(2, '0')).join('');
 async function grab(cache, f) {
   if (await cache.match(key(f))) return;
-  for (let i = 0; ; i++) { try { const r = await fetch(key(f), { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return await cache.put(key(f), r); } catch (e) { if (i >= 2) throw e; } }
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(i ? `${key(f)}&r=${i}${Date.now()}` : key(f), { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status);
+      if (await code(await r.clone().arrayBuffer()) !== FILES[f]) throw new Error(f + ' chưa đúng bản'); return await cache.put(key(f), r);
+    } catch (e) { if (i >= 2) throw e; }
+  }
 }
 self.addEventListener('install', e => e.waitUntil((async () => {
   const cache = await caches.open(CACHE), list = Object.keys(FILES); let n = 0, at = 0;
   const run = async () => { while (at < list.length) { await grab(cache, list[at++]); tell({ t: 'got', n: ++n, of: list.length }); } };
   try { await Promise.all([run(), run(), run()]); } catch (err) { tell({ t: 'fail' }); throw err; }
+  await self.skipWaiting(); // tải đủ rồi thì dùng luôn, không chờ đóng hết các cửa sổ app đang mở
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const cache = await caches.open(CACHE), keep = new Set(Object.keys(FILES).map(key));

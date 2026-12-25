@@ -18,8 +18,8 @@ import * as store from './store.js';
 
 // ---------- Lúc mở app ----------
 // Giọng đọc tải song song với việc dựng cảnh. Thanh chờ hiện việc nào còn dở.
-const boot = { voice: 0, build: 0, ok: true };
-function bar() { const l = $('#load'), v = boot.ok && boot.voice < 1, t = v ? 'Đang tải giọng đọc' : 'Đang dựng khu vườn'; if (l.textContent !== t) l.textContent = t; l.style.setProperty('--p', Math.round((v ? boot.voice : boot.build) * 100) + '%'); }
+const boot = { voice: 0, build: 0, ok: true, fresh: false };
+function bar() { const l = $('#load'), v = boot.ok && boot.voice < 1, t = boot.fresh ? 'Đang mở bản mới' : v ? 'Đang tải giọng đọc' : 'Đang dựng khu vườn'; if (l.textContent !== t) l.textContent = t; l.style.setProperty('--p', Math.round((v ? boot.voice : boot.build) * 100) + '%'); }
 const voices = A.loadVoices(p => { boot.voice = p; bar(); }).then(() => { boot.voice = 1; bar(); }, () => { boot.ok = false; bar(); });
 /** Nhường trình duyệt một nhịp giữa hai bước, để trang không bị đứng. */
 const nap = ms => new Promise(r => { if (ms) { setTimeout(r, ms); return; } const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
@@ -302,7 +302,7 @@ for (const b of $('#lang').children) b.onclick = () => { A.unlock(); A.sfx.tap()
 function soundBtn() { $('#sound').innerHTML = ico(state.sound ? 'ear' : 'mute'); $('#sound').setAttribute('aria-label', state.sound ? 'Tắt tiếng' : 'Bật tiếng'); }
 $('#sound').onclick = () => { state.sound = !state.sound; A.setSound(state.sound); soundBtn(); persist(); };
 for (const b of $('#nav').children) { const p = b.dataset.p; if (p) b.prepend(pic(p)); b.onclick = () => { A.unlock(); A.sfx.tap(); go(b.dataset.m); }; }
-pwa($('#report')); const dlg = $('#parents'); $('#adult').onclick = () => { report(); gfxUI(); dlg.showModal(); };
+pwa($('#report'), () => !started && !dlg.open, () => { boot.fresh = true; $('#play').disabled = true; $('#load').hidden = false; bar(); }); const dlg = $('#parents'); $('#adult').onclick = () => { report(); gfxUI(); dlg.showModal(); };
 function gfxUI() { const m = gfx.m || 'auto'; for (const b of $('#gfx').children) { const on = b.dataset.g === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } $('#gfxnote').textContent = m === 'auto' ? `App tự chọn mức hình theo sức máy, hiện ở mức ${5 - q} trên 4. Nếu vẫn thấy giật, hãy chọn Nhẹ nhất.` : m === 'best' ? 'Hình nét nhất, hợp với máy mạnh. Nếu thấy giật, hãy chọn Tự động.' : 'Hình mờ hơn và không có bóng đổ, đổi lại chạy mượt trên máy yếu.'; }
 for (const b of $('#gfx').children) b.onclick = () => { A.sfx.tap(); gfx.m = b.dataset.g; Object.assign(gov, { n: 0, sum: 0, slow: 0, skip: 60, ref: null, off: false, good: 0, probe: -1 }); shift(gfx.m === 'best' ? 0 : gfx.m === 'fast' ? 4 : Math.max(1, gfx.q ?? 1), true); gfxUI(); }; $('#close').onclick = () => dlg.close(); dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 function report() {
