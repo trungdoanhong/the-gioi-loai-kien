@@ -142,10 +142,10 @@ export function makeLearn(app) { // app: {stage, langs(), box(), earn(kind,id), 
 
   // ---------- Thanh điệu ----------
   // Đường cao độ, vẽ theo số đo giọng đọc trong app (giọng Bắc). Trục ngang là thời gian, trục dọc là độ cao của giọng (thang nhạc, 110 đến 360 Hz).
-  // hỏi: liền một nét, xuống trầm rồi lên nhẹ. ngã: chữ M thứ hai là sau chỗ giọng nghẹn lại. nặng: ngắn, tắt đột ngột.
+  // hỏi: rơi xuống thật thấp rồi dừng ở đó, không có đuôi đi lên. ngã: chữ M thứ hai là cái đuôi kéo lên, sau chỗ giọng nghẹn lại. nặng: ngắn, tắt đột ngột.
   const CONTOUR = {
     ngang: ['M8 29 C30 27 60 27 92 29'], huyen: ['M8 42 C34 45 66 52 92 61'], sac: ['M8 45 C32 47 46 45 56 38 C70 28 80 14 92 7'],
-    hoi: ['M8 37 C20 37 32 42 42 48 C50 53 55 59.5 62 59.5 C71 59.5 80 48 92 42'], nga: ['M8 37 C18 37 26 33 36 33', 'M60 26 C71 23 82 17 92 10'], nang: ['M8 43 C22 45 36 49 48 57']
+    hoi: ['M8 36 C18 38.5 27 36.5 34 41 C43 46.5 47 56.5 56 59.8 C61 61 66 61 72 61'], nga: ['M8 37 C18 37 26 33 36 33', 'M60 26 C71 23 82 17 92 10'], nang: ['M8 43 C22 45 36 49 48 57']
   }, STOP = { nga: [48, 31], nang: [53, 60] };
   const chart = id => `<svg viewBox="0 0 100 74" aria-hidden="true"><g class="staff"><path d="M4 10H96M4 27H96M4 44H96M4 61H96"/></g>${CONTOUR[id].map(d => `<path class="road" d="${d}"/>`).join('')}${CONTOUR[id].map(d => `<path class="line" d="${d}"/>`).join('')}${STOP[id] ? `<circle class="stop" cx="${STOP[id][0]}" cy="${STOP[id][1]}" r="3.6"/>` : ''}</svg>`;
   let ts0 = 0;
@@ -156,7 +156,7 @@ export function makeLearn(app) { // app: {stage, langs(), box(), earn(kind,id), 
     const grid = el('div', 'tonegrid'), set = TONE_SETS[ts0]; scr.append(grid); let ans = null, busy = false; const cards = [];
     TONES.forEach((t, i) => {
       const b = el('button', 'tonecard'); b.style.setProperty('--tone', t.color); b.innerHTML = chart(t.id) + `<div class="tname">${markSvg(t.id)}<strong></strong><small>${t.name}</small></div>`; const ant = pic('ant', 'runner'); b.append(ant);
-      b.querySelector('strong').textContent = mode === 'find' ? '' : set[i]; b.setAttribute('aria-label', mode === 'find' ? 'thanh ' + t.name : set[i]); grid.append(b); cards.push(b); const roads = [...b.querySelectorAll('.road')], lens = roads.map(r => r.getTotalLength()), svg = b.querySelector('svg'), span = { nang: .62 }[t.id] || 1;
+      b.querySelector('strong').textContent = mode === 'find' ? '' : set[i]; b.setAttribute('aria-label', mode === 'find' ? 'thanh ' + t.name : set[i]); grid.append(b); cards.push(b); const roads = [...b.querySelectorAll('.road')], lens = roads.map(r => r.getTotalLength()), svg = b.querySelector('svg'), span = { nang: .62, hoi: .762 }[t.id] || 1;
       let box = { s: 1, ox: 0, oy: 0 }; const fit = () => { const c = b.getBoundingClientRect(), v = svg.getBoundingClientRect(), s = Math.min(v.width / 100, v.height / 74); box = { s, ox: v.left - c.left + (v.width - 100 * s) / 2, oy: v.top - c.top + (v.height - 74 * s) / 2 }; };
       const put = k => { let x = 8 + 84 * span * k; if (t.id === 'nang') x = Math.min(48, x); const j = roads.length > 1 && x > 48 ? 1 : 0, seek = X => { let a = 0, b = lens[j]; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; roads[j].getPointAtLength(m).x < X ? a = m : b = m; } return roads[j].getPointAtLength(a); }, p = seek(x), q = seek(x + 1.5), r = Math.atan2(q.y - p.y, q.x - p.x), { s, ox, oy } = box; ant.style.transform = `translate(${ox + p.x * s}px,${oy + p.y * s}px) translate(-50%,-78%) scaleX(-1) rotate(${k >= 1 ? 0 : -r}rad)`; };
       b.run = () => { fit(); flash(b); const D = Math.max(.45, A.clips()['h_' + set[i]]?.[3] - .15 || .6) * 1000, t0 = performance.now(); (function f() { if (!live(my)) return; const k = Math.min(1, (performance.now() - t0) / D); put(k); if (k < 1) requestAnimationFrame(f); else setTimeout(() => live(my) && put(0), 700); })(); }; b.reset = () => { fit(); put(0); }; requestAnimationFrame(b.reset);

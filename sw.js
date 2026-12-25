@@ -1,6 +1,6 @@
 // Giữ toàn bộ app trong máy để chạy không cần mạng. Danh sách tệp do tools-sw.mjs ghi.
 const FILES = /*FILES*/{
- "index.html": "864826816d",
+ "index.html": "eef9dd8191",
  "manifest.webmanifest": "c81922dbfd",
  "css/app.css": "f4d465e83c",
  "css/fonts.css": "60bf4257e1",
@@ -29,7 +29,7 @@ const FILES = /*FILES*/{
  "js/data.js": "923915a252",
  "js/foes.js": "29b93f044a",
  "js/foods.js": "cc71ad34b3",
- "js/learn.js": "df2f697ffc",
+ "js/learn.js": "f5872485da",
  "js/main.js": "0b723e883b",
  "js/pwa.js": "3c6b8ff469",
  "js/rimes.js": "28e9091b7e",
@@ -54,8 +54,8 @@ const FILES = /*FILES*/{
  "audio/song_ants_vi.mp3": "cee9621a6d",
  "audio/song_blend_vi.mp3": "739843f027",
  "audio/voice-en.mp3": "d8869600ab",
- "audio/voice-index.json": "481622d0e4",
- "audio/voice-vi.mp3": "ad365854ed"
+ "audio/voice-index.json": "0753769311",
+ "audio/voice-vi.mp3": "8b7a340e34"
 }/*END*/;
 const CACHE = 'the-gioi-loai-kien', ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f]}`;
 
