@@ -21,7 +21,7 @@ import * as store from './store.js';
 // Chỉ khu vườn là phải chờ. Các màn khác, hai tệp giọng đọc lớn và phần chạy không cần mạng thì đợi khu vườn hiện ra rồi mới làm.
 // Bé chạm nút chơi sớm cũng được: cô giáo chào ngay, cửa vườn mở khi dựng xong.
 const boot = { k: 0, open: false, want: false, hi: false, fresh: false, voice: true }, btn = $('#play');
-function bar(k = boot.k) { boot.k = k; const l = $('#load'); if (!l) return; l.textContent = boot.fresh ? 'Đang mở bản mới' : !boot.open ? boot.want ? 'Sắp vào vườn rồi' : 'Đang dựng khu vườn' : boot.voice ? '' : 'Chưa tải được giọng đọc. App vẫn chạy, nhưng không có tiếng cô giáo. Tải lại trang để thử lần nữa.'; l.hidden = !l.textContent; l.style.setProperty('--p', Math.round(k * 100) + '%'); }
+function bar(k = boot.k) { boot.k = k; const l = $('#load'); if (!l) return; l.textContent = boot.fresh ? 'Đang mở bản mới' : !boot.open ? boot.want ? 'Sắp vào vườn rồi' : 'Đang dựng khu vườn' : boot.voice ? '' : 'Chưa tải được giọng đọc, app đang thử lại. Bé vào chơi trước được.'; l.hidden = !l.textContent; l.style.setProperty('--p', Math.round(k * 100) + '%'); }
 /** Nhường trình duyệt một nhịp giữa hai bước, để trang không bị đứng. */
 const nap = ms => new Promise(r => { if (ms) { setTimeout(r, ms); return; } const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 /** Làm một việc dài theo từng bước, cứ khoảng 12 phần nghìn giây thì nghỉ một nhịp. */
@@ -46,7 +46,10 @@ const QUAL = [
 const GKEY = 'the-gioi-loai-kien.gfx', GV = 2, gfx = (() => { let g; try { g = JSON.parse(localStorage.getItem(GKEY)); } catch { /* chưa lưu, hoặc máy chặn */ } return g?.v === GV ? g : { v: GV, ...(g?.m && { m: g.m }) }; })();
 const touch = matchMedia('(pointer: coarse)').matches; let q = gfx.m === 'best' ? 0 : gfx.m === 'fast' ? 4 : gfx.q ?? (touch ? 2 : 1), shadowDue = true;
 setSharp(touch && gfx.m !== 'best' ? 512 : 1024); have('garden'); fetchTex(['top', 'wall', 'wood']); // xin ảnh ngay, trong lúc máy còn đang dựng
-const voices = A.openVoices().catch(() => nap(1500).then(A.openVoices)).then(() => A.fetchSoon(langs().flatMap(l => [`${l}_say_welcome`, `${l}_say_feed`])), () => { boot.voice = false; if (boot.open) bar(); });
+const voices = (async () => { // danh sách câu đọc chưa về thì xin lại, thưa dần. Trong lúc chờ app vẫn chơi được, chỉ là chưa có tiếng
+  for (let i = 0; ; i++) try { await A.openVoices(); break; } catch { if (i === 1) { boot.voice = false; if (boot.open) bar(); } await nap(Math.min(30000, 1500 * 2 ** i)); }
+  boot.voice = true; if (boot.open) bar(); A.fetchSoon(langs().flatMap(l => [`${l}_say_welcome`, `${l}_say_feed`]));
+})();
 // Bóng mềm có sẵn của three đọc bản đồ bóng 16 lần cho mỗi điểm. Bản này đọc 4 lần rồi pha theo vị trí: mép bóng vẫn mềm mà nhẹ hơn nhiều.
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?#elif defined\( SHADOWMAP_TYPE_VSM \)/, `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
 			vec2 st = shadowCoord.xy * shadowMapSize - 0.5, sf = fract( st ), se = 1.0 / shadowMapSize, uv = ( floor( st ) + 0.5 ) * se;
@@ -353,7 +356,7 @@ lights(); compile('world'); await nap(); // chất liệu được dựng ở lu
 lang(state.lang); tray(); soundBtn(); castes(); $('#seedn').textContent = state.seeds; $('#count').textContent = colony.ants.length;
 for (const [k, i] of [['#tidy', 'broom'], ['#scent', 'scent'], ['#enemy', 'spider'], ['#adult', 'people'], ['#close', 'x']]) $(k).innerHTML = ico(i); $('#unfollow').prepend(el('i', '', ico('back')));
 $('#nav').hidden = $('#tray').hidden = $('#tools').hidden = true; mode = 'feed'; rig.gyaw = .3; resize(); rig.box = { x: 0, y: 0, w: W0, h: H0 }; Object.assign(rig, { x: 0, y: -9, z: 4, d: 110, yaw: -.35, pitch: .3 }); addEventListener('resize', resize);
-function enter() { if (started) return; started = true; rest = performance.now() + 1000; document.body.classList.add('in'); $('#start').remove(); $('#nav').hidden = false; app.told.feed = 1; go('feed', true); voices.then(() => { hello(); A.later(langs().flatMap(l => [`${l}_say_feed`, 150])); }); hint = 14; }
+function enter() { if (started) return; started = true; rest = performance.now() + 1000; document.body.classList.add('in'); $('#start').remove(); $('#nav').hidden = false; app.told.feed = 1; go('feed', true); voices.then(() => { if (mode !== 'feed') return; hello(); A.later(langs().flatMap(l => [`${l}_say_feed`, 150])); }); hint = 14; }
 await spread(function* () { for (let i = 0; i < 260; i++) { colony.step(.05); if (i % 10 === 9) yield; } }()); bar(.65);
 await settled(); await warm(n => bar(.65 + .3 * n));
 if ((gfx.m || 'auto') === 'auto' && gfx.q === undefined && q < 4) { const ms = gauge(), by = ms > 120 ? 4 : ms > 60 ? 2 : ms > 40 ? 1 : 0; if (by) await shift(q + by, true); else setQ(q, true); } // đo một lần rồi nhớ, lần mở sau vào thẳng mức đó

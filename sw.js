@@ -32,7 +32,7 @@ const FILES = /*FILES*/{
  "js/foes.js": ["200864bb1b",33],
  "js/foods.js": ["e137d79b0e",22],
  "js/learn.js": ["f5872485da",33],
- "js/main.js": ["b71755ca67",61],
+ "js/main.js": ["02d593c3ec",61],
  "js/pack.js": ["26e7c38bdf",6],
  "js/pwa.js": ["fe2408309a",7],
  "js/rimes.js": ["28e9091b7e",11],
