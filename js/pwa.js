@@ -6,7 +6,9 @@ let ask = null, box = null, done = 0, total = 0, ready = false, failed = false;
 const sw = own ? navigator.serviceWorker : null, fresh = { had: !!sw?.controller, due: false, left: 0, look: Date.now(), idle: () => true, tell: () => 0 };
 // Bản mới tải xong thì có hiệu lực ngay. Bé chưa vào chơi: mở lại trang để dùng luôn. Đang chơi: để lần mở sau, hoặc khi bé rời app hơn 5 phút rồi quay lại.
 // Lần đầu vào trang thì chưa có bản cũ nên không cần mở lại.
-sw?.addEventListener('controllerchange', () => { if (fresh.had) { fresh.due = true; if (fresh.idle()) { fresh.tell(); location.reload(); } } fresh.had = true; });
+sw?.addEventListener('controllerchange', () => { if (fresh.had) { fresh.due = true; if (fresh.idle() && once()) { fresh.tell(); location.reload(); } } fresh.had = true; });
+/** Mỗi phút tự mở lại nhiều nhất một lần, phòng khi máy chủ lúc trả bản cũ lúc trả bản mới. */
+function once() { try { const now = Date.now(); if (now - (+sessionStorage.getItem('fresh') || 0) < 6e4) return false; sessionStorage.setItem('fresh', now); } catch { /* máy chặn lưu */ } return true; }
 if (sw) document.addEventListener('visibilitychange', () => {
   const now = Date.now(); if (document.hidden) { fresh.left = now; return; } if (fresh.due && now - fresh.left > 3e5) { location.reload(); return; }
   if (now - fresh.look > 36e5) { fresh.look = now; sw.getRegistration().then(r => r?.update()).catch(() => 0); } // app để mở lâu ngày: mỗi giờ hỏi bản mới một lần

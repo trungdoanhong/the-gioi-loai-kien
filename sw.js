@@ -31,7 +31,7 @@ const FILES = /*FILES*/{
  "js/foods.js": "cc71ad34b3",
  "js/learn.js": "f5872485da",
  "js/main.js": "0ccdde6c8c",
- "js/pwa.js": "a6e790e538",
+ "js/pwa.js": "3a8f3e264d",
  "js/rimes.js": "28e9091b7e",
  "js/sim.js": "cdf1ede99d",
  "js/species.js": "80eef1774f",
