@@ -71,6 +71,7 @@
   <p>Về thời tiết: kiến thật cũng bế em bé lên phòng ấm hoặc xuống phòng mát tuỳ nóng lạnh. Có loài đắp bờ đất quanh cửa khi nước tràn tới. Kiến chúa trẻ và kiến đực thường bay ra vào ngày ấm, lặng gió sau mưa. Ông bà mình có câu “Kiến đen tha trứng lên cao, thế nào cũng có mưa rào rất to”, nhưng tới nay chưa có nghiên cứu nào chứng minh được kiến biết trước trời sắp mưa, nên trong app kiến chỉ dời em bé khi mưa đã tới. Đất màu cam là chỗ nóng, màu xanh là chỗ lạnh, vẽ thêm cho con dễ hiểu.</p>
   <button type="button" id="reset" class="plain">Nuôi đàn kiến mới</button>
 </div></dialog>
-<script type="module" src="js/main.js"></script>
+<!-- Mạng yếu làm rớt một tệp mã thì cả app không chạy: tự mở lại trang, nhiều nhất năm lần -->
+<script type="module" src="js/main.js" onerror="let n = 9; try { n = +sessionStorage.again || 0; sessionStorage.again = n + 1; } catch {} document.querySelector('#load').textContent = n < 5 ? 'Mạng đang yếu, app sẽ tự thử lại' : 'Mạng đang yếu. Hãy mở lại app khi mạng tốt hơn.'; if (n < 5) setTimeout(() => location.reload(), 2000 + n * 2000)"></script>
 </body>
 </html>

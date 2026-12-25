@@ -1,6 +1,6 @@
 // Giữ toàn bộ app trong máy để chạy không cần mạng. Danh sách tệp do tools-sw.mjs ghi: [mã nội dung, số KB].
 const FILES = /*FILES*/{
- "index.html": ["c6548941d2",11],
+ "index.html": ["eaa63b4879",11],
  "manifest.webmanifest": ["c81922dbfd",1],
  "css/app.css": ["88794c49a2",29],
  "css/fonts.css": ["cf3f85631e",4],
@@ -32,7 +32,7 @@ const FILES = /*FILES*/{
  "js/foes.js": ["200864bb1b",33],
  "js/foods.js": ["e137d79b0e",22],
  "js/learn.js": ["f5872485da",33],
- "js/main.js": ["13adbf1555",61],
+ "js/main.js": ["b71755ca67",61],
  "js/pack.js": ["26e7c38bdf",6],
  "js/pwa.js": ["fe2408309a",7],
  "js/rimes.js": ["28e9091b7e",11],
@@ -42,7 +42,7 @@ const FILES = /*FILES*/{
  "js/stage.js": ["2dc54a2b10",6],
  "js/store.js": ["b4b755af16",2],
  "js/tale.js": ["57b00094ac",23],
- "js/tex.js": ["0dc3972cd3",10],
+ "js/tex.js": ["add03145fc",10],
  "js/vn.js": ["bc200c4732",4],
  "js/voices.js": ["4e9d7de418",4],
  "js/weather.js": ["a724422c66",49],

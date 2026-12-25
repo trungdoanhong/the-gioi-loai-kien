@@ -360,7 +360,7 @@ if ((gfx.m || 'auto') === 'auto' && gfx.q === undefined && q < 4) { const ms = g
 store.connect(state.savedAt, v => { Object.assign(state, { seen: v.seen || {}, seeds: v.seeds || 0 }); $('#seedn').textContent = state.seeds; if (!started && v.colony?.ants) { while (colony.ants.length < Math.min(60, v.colony.ants)) colony.spawn(colony.soldiers() < (v.colony.soldiers || Math.ceil(v.colony.ants / 6)) ? 'soldier' : 'worker'); if (v.colony.stores) { colony.stores = v.colony.stores; colony.drawStores(); } colony.born = v.colony.born || 0; $('#count').textContent = colony.ants.length; } });
 window.__app = { colony, wx, sky, tale, note, go, tick, rig, learn, stage, state, A, tapAt, choose, set follow(a) { follow = a; $('#follow').hidden = false; }, setKind, hold: () => hold, cam, gl: renderer, world, lab, gov, setQ, shift, watch, gauge, gfx, q: () => q, brew: () => brew, left: () => todo.length };
 shadowDue = true; tick(0); canvas.classList.remove('wait'); requestAnimationFrame(frame);
-boot.open = true; bar(1); if (boot.want) enter();
+boot.open = true; bar(1); if (boot.want) enter(); try { sessionStorage.removeItem('again'); } catch { /* máy chặn lưu */ }
 
 // ---------- Phần còn lại, làm dần ----------
 /** Vẽ nháp một cảnh vào đúng một điểm ảnh, để card nhận hình khối và ảnh từ bây giờ. Ngay sau đó khu vườn được vẽ đè lên. */

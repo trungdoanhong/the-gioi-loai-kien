@@ -12,7 +12,7 @@ export const pending = () => due.size > 0;
 /** Chờ mọi ảnh đang cần về đủ. */
 export const settled = async () => { while (due.size) await Promise.all(due); };
 const url = n => `tex/${n}${sharp < 1024 && (n === 'top' || n === 'wall') ? '-s' : ''}.webp`;
-const file = n => files[n] ||= fetch(url(n)).then(r => { if (!r.ok) throw new Error(n); return r.blob(); });
+const grab = n => fetch(url(n)).then(r => { if (!r.ok) throw new Error(n); return r.blob(); }), file = n => files[n] ||= grab(n).catch(() => grab(n)); // mạng chập chờn thì xin lại một lần
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i.decode ? i.decode().then(() => i, () => i) : i); i.onerror = no; i.src = src; });
 const flat = () => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 4; g.fillStyle = '#c9b190'; g.fillRect(0, 0, 4, 4); return c; }; // không tải được ảnh thì dùng một màu đất
 const viaBlob = async n => { const u = URL.createObjectURL(await file(n)); try { return await load(u); } finally { URL.revokeObjectURL(u); } }; // dùng chung một lượt tải với luồng phụ
