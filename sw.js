@@ -1,8 +1,8 @@
 // Giữ toàn bộ app trong máy để chạy không cần mạng. Danh sách tệp do tools-sw.mjs ghi.
 const FILES = /*FILES*/{
- "index.html": "ec33d37d99",
+ "index.html": "864826816d",
  "manifest.webmanifest": "c81922dbfd",
- "css/app.css": "0333a48dd1",
+ "css/app.css": "f4d465e83c",
  "css/fonts.css": "60bf4257e1",
  "fonts/andika-latin-400-normal.woff2": "dd6bb7266c",
  "fonts/andika-latin-700-normal.woff2": "61c90acb5f",
@@ -27,16 +27,17 @@ const FILES = /*FILES*/{
  "js/audio.js": "cef0d54a4e",
  "js/body.js": "eaf1dbbe2b",
  "js/data.js": "923915a252",
- "js/foes.js": "d83c4cac1b",
+ "js/foes.js": "29b93f044a",
  "js/foods.js": "cc71ad34b3",
  "js/learn.js": "df2f697ffc",
- "js/main.js": "edb2a1ea49",
+ "js/main.js": "0b723e883b",
  "js/pwa.js": "3c6b8ff469",
  "js/rimes.js": "28e9091b7e",
- "js/sim.js": "2757c4f6e7",
+ "js/sim.js": "7b5dcf8829",
  "js/species.js": "80eef1774f",
  "js/stage.js": "7ef2d8d5f7",
  "js/store.js": "b4b755af16",
+ "js/tale.js": "25d8d9ab7d",
  "js/tex.js": "a6e6a97f0b",
  "js/vn.js": "bc200c4732",
  "js/world.js": "59c89e5038",
@@ -52,9 +53,9 @@ const FILES = /*FILES*/{
  "audio/song_ants_en.mp3": "5f547371ca",
  "audio/song_ants_vi.mp3": "cee9621a6d",
  "audio/song_blend_vi.mp3": "739843f027",
- "audio/voice-en.mp3": "9c7d34bd12",
- "audio/voice-index.json": "dae35ee08e",
- "audio/voice-vi.mp3": "dffd1725d1"
+ "audio/voice-en.mp3": "d8869600ab",
+ "audio/voice-index.json": "481622d0e4",
+ "audio/voice-vi.mp3": "ad365854ed"
 }/*END*/;
 const CACHE = 'the-gioi-loai-kien', ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f]}`;
 

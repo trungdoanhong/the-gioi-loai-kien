@@ -35,7 +35,7 @@ export class Colony {
     this.trail = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false }), 700); this.trail.count = 0; this.trail.frustumCulled = false; scene.add(this.trail);
     this.rocks = world.obst.map(o => disc(o.x, o.z, o.r * .92)); this.door = disc(HX, HZ, 2.7); this.bits = [];
     this.bitM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .7 }), 220); this.bitM.count = 0; this.bitM.frustumCulled = false; this.bitM.castShadow = true; scene.add(this.bitM);
-    this.foes = new Foes(this, scene); this.threat = save.threat || 0; this.guardT = 0;
+    this.hold = null; this.foes = new Foes(this, scene); this.threat = save.threat || 0; this.guardT = 0;
     this.sched = 0; this.brewT = 0; this.drawBrood(); this.drawStores();
   }
   toSave() { return { ants: this.ants.length, soldiers: this.soldiers(), threat: this.threat, stores: this.stores.slice(-130), sweet: this.sweet, protein: this.protein, born: this.born, brood: this.brood.map(b => [b.k, Math.round(b.t)]) }; }
@@ -152,10 +152,10 @@ export class Colony {
   /** Kiến trên mặt đất ngửi thấy kẻ lạ: kiến thợ chạy về báo, kiến lính xông vào. */
   watchOut(dt) {
     for (const f of this.foes.list) {
-      if (['drop', 'in', 'down', 'dig', 'out', 'close'].includes(f.state) || f.won) continue; const cry = this.ants.some(a => a.held === f), pit = !!f.pit; if (pit && !cry) continue;
+      if (['drop', 'in', 'down', 'dig', 'out', 'close'].includes(f.state) || f.won) continue; const cry = this.ants.some(a => a.held === f), pit = !!f.pit; if (pit && !cry) continue; if (f.due && (this.hold !== f || f.heard)) { f.due = false; this.callOut(f); } if (this.hold === f && !f.alarm && !cry) continue; // đang kể thì chờ kể xong
       for (const a of this.ants) {
         if (a.layer !== 'top' || a.held || a.foe || ['flung', 'dazed', 'grip', 'alarm', 'pull'].includes(a.state)) continue; const t = pit ? f : this.foes.target(f, a); if (!t) continue;
-        const d = Math.hypot(t.x - a.x, t.z - a.z), big = a.caste === 'soldier', R = big ? (f.alarm ? 24 : 4.5) : cry ? 7 : f.alarm ? 5 : 4; if (d > R) continue;
+        const d = Math.hypot(t.x - a.x, t.z - a.z), big = a.caste === 'soldier', R = big ? (f.alarm ? 24 : f.age > 9 ? 4.5 : 0) : cry ? 7 : f.alarm ? 5 : 4; if (d > R) continue; // kiến lính nhường kiến thợ thấy trước, để có bạn chạy về báo tin
         if (pit) { const n = this.ants.filter(b => b.foe === f).length; if (n < 2 && Math.random() < dt * 2) { a.foe = f; a.state = 'pull'; a.target = null; a.lay = false; } else if (!f.alarm) f.alarm = 1; continue; }
         if (big) { this.charge(a, f); continue; } if (Math.random() > dt * 2.2) continue;
         if ((f.run || 0) < 2) { f.run = (f.run || 0) + 1; Object.assign(a, { state: 'alarm', foe: f, target: null, lay: false, load: null }); if (!f.alarm) { f.alarm = .5; this.on('alarm', f); } } // con đầu tiên thấy kẻ địch thì chạy về báo
@@ -164,9 +164,11 @@ export class Colony {
     }
     if ((this.guardT -= dt) < 0) { this.guardT = 1.5; const G = this.ants.filter(a => a.job === 'guard' || a.state === 'guard'); if (G.length < 2 && !this.foes.list.length) { const a = this.ants.find(a => a.caste === 'soldier' && a.layer === 'nest' && a.job !== 'out' && !a.brood && a.load === null && !(a.rest > this.time)); if (a) { a.job = 'guard'; a.post = [-2.75, -.45, -1.6].find(p => !G.some(b => b.post === p)); this.go(a, 'door'); } } }
   }
-  charge(a, f) { if (a.target?.slots) a.target.slots = a.target.slots.filter(b => b !== a); Object.assign(a, { state: 'charge', foe: f, target: null, lay: false, lift: 0, wait: 0 }); }
-  /** Tin báo về tới tổ: cho kiến lính ra, thêm vài kiến thợ theo giúp. */
-  callOut(f) { if (!f || f.gone || f.won) return; if (f.alarm < 1) { f.alarm = 1; this.on('call', f); } let w = f.pit ? 0 : 4, n = f.pit ? 2 : 99; for (const a of this.ants) { if (a.layer !== 'nest' || a.brood || a.job === 'out' || a.foe || a.caste === 'queen') continue; if (a.caste === 'soldier' ? n-- > 0 : w-- > 0) { a.job = 'out'; a.foe = f; a.target = null; a.rush = true; a.load = null; this.go(a, 'door'); } } }
+  /** Kiến lính đầu tiên ra tới mặt đất để chặn kẻ địch F. */
+  meet(a, F) { if (a.caste === 'soldier' && !F.met) { F.met = true; this.on('meet', F); } }
+  charge(a, f) { this.meet(a, f.foe || f); if (a.target?.slots) a.target.slots = a.target.slots.filter(b => b !== a); Object.assign(a, { state: 'charge', foe: f, target: null, lay: false, lift: 0, wait: 0 }); }
+  /** Tin báo về tới tổ: cho kiến lính ra, thêm vài kiến thợ theo giúp. Đang kể đoạn báo tin thì đợi kể xong (f.heard) kiến lính mới ra. */
+  callOut(f) { if (!f || f.gone || f.won) return; if (this.hold === f && !f.pit && !f.heard) { f.due = true; return; } if (f.alarm < 1) { f.alarm = 1; this.on('call', f); } let w = f.pit ? 0 : 4, n = f.pit ? 2 : 99; for (const a of this.ants) { if (a.layer !== 'nest' || a.brood || a.job === 'out' || a.foe || a.caste === 'queen') continue; if (a.caste === 'soldier' ? n-- > 0 : w-- > 0) { a.job = 'out'; a.foe = f; a.target = null; a.rush = true; a.load = null; this.go(a, 'door'); } } }
   won(f) { this.threat = Math.min(6, this.threat + (f.team ? 2 : 1)); this.on('won', f); for (const a of this.ants) if ((a.foe === f || a.foe?.foe === f) && a.layer === 'top') a.cheer = 3; }
   go(a, room) {
     let near = a.room; if (!near) { let b = 1e9; for (const n in NODES) { const d = Math.hypot(a.x - NODES[n][0], a.y - NODES[n][1]); if (d < b) { b = d; near = n; } } }
@@ -215,7 +217,7 @@ export class Colony {
     a.up.set(u * .5, u, t * 1.2 + .05).normalize(); a.feel = .4;
     if (a.p >= 1) {
       if (a.layer === 'in') { a.rush = false; a.foe = null; a.layer = 'nest'; a.x = HX; a.y = -1.6; a.th = -Math.PI / 2; a.room = null; a.job = 'in'; this.go(a, a.load !== null ? 'r_store' : a.belly > .3 ? pick(['r_queen', 'r_nursery', 'r_rest']) : pick(['r_rest', 'r_store'])); }
-      else { a.layer = 'top'; a.x = p0[0]; a.z = p0[2]; a.th = a.target ? Math.atan2(a.target.z - a.z, a.target.x - a.x) : rnd(-2.9, -.2); a.state = a.target ? 'follow' : 'wander'; a.patience = rnd(25, 60); a.ignore = {}; a.rush = false; if (a.foe && !a.foe.gone && !a.foe.won) a.state = a.foe.pit ? 'pull' : 'charge'; else if (a.foe) { a.foe = null; a.patience = 8; } else if (a.post !== undefined) { a.state = 'guard'; a.wait = rnd(45, 80); } }
+      else { a.layer = 'top'; a.x = p0[0]; a.z = p0[2]; a.th = a.target ? Math.atan2(a.target.z - a.z, a.target.x - a.x) : rnd(-2.9, -.2); a.state = a.target ? 'follow' : 'wander'; a.patience = rnd(25, 60); a.ignore = {}; a.rush = false; if (a.foe && !a.foe.gone && !a.foe.won) { a.state = a.foe.pit ? 'pull' : 'charge'; if (!a.foe.pit) this.meet(a, a.foe); } else if (a.foe) { a.foe = null; a.patience = 8; } else if (a.post !== undefined) { a.state = 'guard'; a.wait = rnd(45, 80); } }
     }
   }
 
@@ -228,7 +230,7 @@ export class Colony {
         else { a.air = 0; a.wait -= dt; a.lift = 0; a.gait = 1; a.phase += dt * 1.5; if (a.wait < .35) a.flip = 0; if (a.wait < 0) { const f = a.again; a.again = null; if (f && !f.gone && !(f.foe || f).won && f.st !== 'flee') { a.state = 'charge'; a.foe = f; } else { a.foe = null; a.state = 'home'; a.lay = false; a.target = null; } } }
         this.poseTop(a, dt); return; }
       case 'alarm': { // chạy về tổ, rải mùi báo động
-        sp = 5; a.feel = .8; a.tilt += (.25 - a.tilt) * dt * 6; want = Math.atan2(HZ - 1 - a.z, HX + 1.5 - a.x); a.dot = (a.dot || 0) - dt; if (a.dot < 0) { a.dot = .13; this.trailDots.push({ x: a.x - Math.cos(a.th) * .7, z: a.z - Math.sin(a.th) * .7, t: .55, hot: true }); if (this.trailDots.length > 690) this.trailDots.shift(); }
+        sp = a.foe && this.hold === a.foe ? 3.2 : 5; a.feel = .8; a.tilt += (.25 - a.tilt) * dt * 6; want = Math.atan2(HZ - 1 - a.z, HX + 1.5 - a.x); a.dot = (a.dot || 0) - dt; if (a.dot < 0) { a.dot = .13; this.trailDots.push({ x: a.x - Math.cos(a.th) * .7, z: a.z - Math.sin(a.th) * .7, t: .55, hot: true }); if (this.trailDots.length > 690) this.trailDots.shift(); }
         if (Math.hypot(HX + 1.5 - a.x, HZ - 1 - a.z) < .7) { this.callOut(a.foe); a.layer = 'in'; a.p = 0; a.rush = true; a.tilt = 0; } break; }
       case 'charge': case 'fight': {
         const F = a.foe?.foe || a.foe, t = F && this.foes.target(F, a); if (!t) { a.foe = null; a.lift = 0; if (a.caste === 'soldier') { a.state = 'wander'; a.patience = rnd(4, 9); } else { a.state = 'wander'; a.patience = rnd(6, 20); } break; }
@@ -239,7 +241,7 @@ export class Colony {
       case 'pull': { // kéo bạn lên khỏi hố cát
         const F = a.foe, v = F && !F.gone && this.ants.find(b => b.held === F); if (!v) { a.foe = null; a.there = false; a.state = 'wander'; a.patience = rnd(6, 15); a.warned = F; break; }
         const side = a.id % 2 ? .22 : -.22, r = Math.max(F.pit.r + .45, v.pr + 1.25), gx = F.x + Math.cos(v.pa + side) * r, gz = F.z + Math.sin(v.pa + side) * r, L = Math.hypot(gx - a.x, gz - a.z); if (L > .5 && !a.there) { const here = Math.atan2(a.z - F.z, a.x - F.x), off = wrap(v.pa + side - here); want = Math.abs(off) > .5 && Math.hypot(a.x - F.x, a.z - F.z) < F.pit.r + 2.5 ? here + Math.sign(off) * 1.75 : Math.atan2(gz - a.z, gx - a.x); sp = 4; rate = 9; }
-        else { a.there = true; sp = 0; a.x += (gx - a.x) * dt * 5; a.z += (gz - a.z) * dt * 5; a.th += wrap(v.pa + Math.PI - a.th) * Math.min(1, dt * 7); a.lift = Math.sin(a.t * 13) * .03; a.phase -= dt * 1.2; a.gait = 1; a.feel = .8; } break; }
+        else { if (!a.there) { a.there = true; this.on('help', F); } sp = 0; a.x += (gx - a.x) * dt * 5; a.z += (gz - a.z) * dt * 5; a.th += wrap(v.pa + Math.PI - a.th) * Math.min(1, dt * 7); a.lift = Math.sin(a.t * 13) * .03; a.phase -= dt * 1.2; a.gait = 1; a.feel = .8; } break; }
       case 'guard': { // kiến lính đứng canh quanh miệng tổ, thỉnh thoảng đổi chỗ
         const p = a.post + Math.sin(a.t * .13 + a.id) * .35, gx = HX + Math.cos(p) * 3.1, gz = HZ + Math.sin(p) * 3.1, L = Math.hypot(gx - a.x, gz - a.z); a.wait -= dt; if (L > .7) { want = Math.atan2(gz - a.z, gx - a.x); sp = 1.7; } else { sp = 0; this.turnTo(a, p + Math.sin(a.t * .4 + a.id) * .6, 1.6, dt); a.feel = .55 + .3 * Math.sin(a.t * .7); }
         if (a.wait < 0) { a.state = 'home'; a.lay = false; a.target = null; a.post = undefined; a.rest = this.time + 25; } break; }
@@ -341,6 +343,6 @@ export class Colony {
   }
   drawBrood() { const W = this.world.brood; for (const k in W) W[k].count = 0; for (const b of this.brood) { const m = W[b.k], g = b.k === 'larva' ? .8 + b.t * .009 : b.k === 'pupa' ? 1.45 : 1.35; this.e.set(Math.PI / 2, 0, 0); this.q.setFromEuler(this.e); const z = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), b.r + (b.k === 'larva' ? Math.sin(this.time * 1.5 + b.r * 9) * .12 : 0)); this.q.premultiply(z); this.m.compose(this.v.set(b.x, b.y, WALL + (b.held ? .32 : .06)), this.q, this.sc.setScalar(g)); if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.m); } for (const k in W) W[k].instanceMatrix.needsUpdate = true; }
   drawStores() { const g = this.world.grain, R = ROOMS.r_store; g.count = Math.min(125, this.stores.length); for (let i = 0; i < g.count; i++) { const row = Math.floor(i / 25), t = (i % 25) / 24, h = Math.abs(Math.sin(i * 78.2)), x = R.x - 3.5 + t * 6.4 + h * .3 - .3, dip = Math.sqrt(Math.max(0, 1 - ((x - R.x) / R.rx) ** 2)); this.e.set(h * 2, h * 5, i); this.m.compose(this.v.set(x, R.y - R.ry * .74 * dip + .1 + row * .34, WALL + .1 + h * .22), this.q.setFromEuler(this.e), this.sc.setScalar(.34 + h * .1)); g.setMatrixAt(i, this.m); g.setColorAt(i, this.cc.set(this.stores[i])); } g.instanceMatrix.needsUpdate = true; if (g.instanceColor) g.instanceColor.needsUpdate = true; }
-  stepTrail(dt) { const T = this.trail; let n = 0; for (const d of this.trailDots) { d.t -= dt / 34; } this.trailDots = this.trailDots.filter(d => d.t > 0); if (this.showTrail) for (const d of this.trailDots) { this.m.compose(this.v.set(d.x, ground(d.x, d.z) + .05, d.z), this.q.identity(), this.sc.setScalar(.35 + d.t * .75)); T.setMatrixAt(n, this.m); T.setColorAt(n, d.hot ? this.cc.setHSL(.05, 1, .5) : this.cc.setHSL(.86 - .05 * d.t, .75, .62 + .2 * (1 - d.t))); n++; } T.count = n; T.instanceMatrix.needsUpdate = true; if (T.instanceColor) T.instanceColor.needsUpdate = true; }
+  stepTrail(dt) { const T = this.trail; let n = 0; for (const d of this.trailDots) { d.t -= dt / 34; } this.trailDots = this.trailDots.filter(d => d.t > 0); if (this.showTrail) for (const d of this.trailDots) { this.m.compose(this.v.set(d.x, ground(d.x, d.z) + .05, d.z), this.q.identity(), this.sc.setScalar(d.hot ? .9 + d.t * 1.7 : .35 + d.t * .75)); T.setMatrixAt(n, this.m); T.setColorAt(n, d.hot ? this.cc.setHSL(.035, 1, .46) : this.cc.setHSL(.86 - .05 * d.t, .75, .62 + .2 * (1 - d.t))); n++; } T.count = n; T.instanceMatrix.needsUpdate = true; if (T.instanceColor) T.instanceColor.needsUpdate = true; }
 }
 void TANK;

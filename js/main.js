@@ -12,6 +12,7 @@ import { FOES, foeOf, makeFoe, showcase } from './foes.js';
 import * as A from './audio.js';
 import { Stage } from './stage.js';
 import { makeLearn, $, el, ico, pic } from './learn.js';
+import { makeNote, makeTale } from './tale.js';
 import * as store from './store.js';
 
 await ready;
@@ -67,7 +68,7 @@ const LABSCALE = { k_worker: 1.55, k_soldier: .98, k_queen: .54 };
 
 // ---------- Trạng thái màn hình ----------
 let mode = 'feed', view = 'world', W0 = 1, H0 = 1, follow = null, picked = 'honey', size = 1, started = false;
-const rig = { x: 0, y: 0, z: 0, d: 60, yaw: 0, pitch: .8, gx: 0, gy: 0, gz: 0, gd: 60, gyaw: 0, gpitch: .8, zoom: 1, px: 0, py: 0 };
+const rig = { x: 0, y: 0, z: 0, d: 60, yaw: 0, pitch: .8, gx: 0, gy: 0, gz: 0, gd: 60, gyaw: 0, gpitch: .8, zoom: 1, px: 0, py: 0, ox: null, oy: 0, lk: 0, lx: 0, lz: 0 };
 const app = { state, stage, told: {}, langs: () => state.lang === 'both' ? ['vi', 'en'] : [state.lang], earn, backdrop(v, sc) { view = v; scene(sc); } };
 const learn = makeLearn(app);
 const L2 = (vi, en) => state.lang === 'en' ? en : vi;
@@ -94,11 +95,12 @@ function watch(ms) {
 }
 function free() { // vùng trống không bị nút che
   const r = { x: 0, y: $('#bar').offsetHeight, w: W0, h: H0 - $('#bar').offsetHeight }, n = $('#nav').getBoundingClientRect(); if (n.width < W0 * .5) { r.x = n.right; r.w = W0 - n.right; } else r.h = n.top - r.y;
-  const low = ['#tray', '#castes'].map(s => $(s)).find(e => !e.hidden); if (low) r.h = low.getBoundingClientRect().top - r.y;
+  const low = ['#tray', '#castes'].map(s => $(s)).find(e => e.offsetHeight); if (low) r.h = low.getBoundingClientRect().top - r.y;
+  if (note.open) { const b = $('#note').getBoundingClientRect(); if (b.top > H0 / 2) r.h = Math.min(r.h, b.top - r.y); else { r.h -= b.bottom + 6 - r.y; r.y = b.bottom + 6; } }
   if (['letters', 'blend', 'story', 'song', 'tone'].includes(mode)) { const s = $('#screen'); let t = r.y + r.h; for (const q of s.querySelectorAll('.wordcard,.steps,.strip,.shelf.row,.karaoke,.reader,.askbtn')) if (!q.closest('.head')) t = Math.min(t, q.getBoundingClientRect().top); let hb = 0; for (const q of s.querySelectorAll('.head')) hb = Math.max(hb, q.getBoundingClientRect().bottom - r.y); r.h = Math.max(110, t - r.y - hb - 6); r.y += hb; }
   return r;
 }
-function resize() { W0 = innerWidth; H0 = innerHeight; renderer.setPixelRatio(px()); renderer.setSize(W0, H0, false); for (const s of [world, lab, stage.scene]) { const t = s.background, k = W0 / H0 / 1.6; t.repeat.set(Math.min(1, k), Math.min(1, 1 / k)); t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2); } aim(); learn.resize(); }
+function resize() { W0 = innerWidth; H0 = innerHeight; renderer.setPixelRatio(px()); renderer.setSize(W0, H0, false); for (const s of [world, lab, stage.scene]) { const t = s.background, k = W0 / H0 / 1.6; t.repeat.set(Math.min(1, k), Math.min(1, 1 / k)); t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2); } note.refit(); rig.ox = null; aim(); learn.resize(); }
 let storyScene = null;
 function scene(s) { storyScene = s || null; if (!s) { aim(); return; } if (s === 'spider') { if (!colony.foes.has('f_spider')) colony.foes.add('f_spider', 5, 2.6); } else if (s !== 'nest') { const id = s === 'honey' ? 'honey' : 'rice'; if (!colony.foods.some(f => f.id === id)) colony.drop(id, 5, 2.6, s === 'honey' ? 1 : 2); } aim(); }
 function aim() { // đặt máy quay theo màn
@@ -110,16 +112,17 @@ function aim() { // đặt máy quay theo màn
   else { const s = storyScene, tall = b.h > b.w * 1.05; rig.gx = s ? 1 : tall ? -1.5 : 0; rig.gy = 0; rig.gz = s ? 4 : .4; rig.gd = s ? px(20, 10) : px(tall ? 24 : 40, tall ? 21 : 15.5); rig.gyaw = s ? 0 : tall ? .12 : .16; rig.gpitch = s ? .72 : .9; }
 }
 function go(m) {
-  shadowDue = true; gov.skip = Math.max(gov.skip, 30); mode = m; follow = null; $('#follow').hidden = true; learn.clear(); storyScene = null; rig.zoom = 1; rig.px = rig.py = 0; document.body.dataset.mode = m; $('#screen').className = ''; tag(null);
+  shadowDue = true; gov.skip = Math.max(gov.skip, 30); mode = m; follow = null; $('#follow').hidden = true; tale.leave(); learn.clear(); storyScene = null; rig.zoom = 1; rig.px = rig.py = 0; document.body.dataset.mode = m; $('#screen').className = ''; tag(null);
   for (const b of $('#nav').children) { const on = b.dataset.m === m; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'auto' : 'smooth' }); } else b.removeAttribute('aria-current'); }
   $('#tray').hidden = m !== 'feed'; $('#castes').hidden = m !== 'model'; $('#tools').hidden = m !== 'feed'; view = { feed: 'world', nest: 'world', model: 'lab', story: 'world' }[m] || 'stage'; desc.hidden = m !== 'nest' && m !== 'model'; if (m === 'nest') describe('hint', true); pinsFor(m);
   if (m === 'letters') learn.letters(); if (m === 'blend') learn.blend(); if (m === 'tone') learn.tones(); if (m === 'story') learn.stories(); if (m === 'song') learn.songs();
-  if (m === 'model') { setKind(labKind, true); } const pr = { feed: 'feed', nest: 'nest', model: 'model' }[m]; if (pr && !app.told[pr]) { app.told[pr] = 1; A.later(app.langs().map(l => `${l}_say_${pr}`)); } aim();
+  if (m === 'model') { setKind(labKind, true); } const pr = { feed: 'feed', nest: 'nest', model: 'model' }[m]; if (pr && !app.told[pr]) { app.told[pr] = 1; A.later(app.langs().map(l => `${l}_say_${pr}`)); } if (m === 'feed') tale.back(); aim();
 }
 // ---------- Thẻ chữ ở trên ----------
 let tagT = 0;
 function tag(id, vi, en, keep = 6) { const t = $('#tag'); if (!id) { t.hidden = true; return; } t.hidden = false; t.textContent = ''; for (const l of app.langs()) { const s = el('span', l); s.lang = l; s.textContent = l === 'vi' ? vi : en; t.append(s); } { const w = PHYS[id]?.w || foeOf[id]?.w; if (w) { const s = el('small'); s.textContent = app.langs().map(l => w[l === 'vi' ? 0 : 1]).join(' / '); t.append(s); } } tagT = keep; t.dataset.id = id; }
 function name(prefix, id, vi, en, fact) { // hiện chữ to và đọc: tên, rồi một câu ngắn
+  if (tale.busy) { tag(id, vi, en, 5); return Promise.resolve(false); } // đang kể chuyện thì chỉ hiện chữ, không cắt lời
   tag(id, vi, en, 9); const ids = []; for (const l of app.langs()) { ids.push(`${l}_${prefix}n_${id}`, 150); if (fact) ids.push(`${l}_${prefix}f_${id}`, 250); } return A.say(ids, { onStart: c => { for (const s of $('#tag').children) s.classList.toggle('now', !!s.lang && c.startsWith(s.lang)); } });
 }
 $('#tag').onclick = () => { const id = $('#tag').dataset.id, f = FOODS.find(f => f.id === id); if (f) name('f', id, f.vi, f.en, true); else if (info[id]) name('i', id, info[id][1], info[id][2], true); };
@@ -130,11 +133,11 @@ function onAnt(e, d) {
   if (!started) return; const w = app.langs();
   if (mode === 'story' && e !== 'land') return; if (e === 'land') { A.sfx.drop(); if (d.ph) A.sfx.mat(d.ph.mat, .7); } if (e === 'stored' && mode === 'nest') A.sfx.seed(); if (e === 'born') { $('#count').textContent = colony.ants.length; persist(); }
   if (mode !== 'feed') { if (e === 'born' && mode === 'nest') A.later(w.map(l => l + '_say_born')); return; }
-  if (e === 'like' || e === 'dislike' || e === 'ignore') { const f = d.d; seen('food', f.id); tag(f.id, f.vi, f.en, 10); A.later(w.flatMap(l => e === 'like' ? [`${l}_ff_${f.id}`, 200] : [`${l}_say_${e}`, 120, `${l}_ff_${f.id}`, 200])); }
-  if (e === 'foe') { seen('foe', d.id); tag(d.id, d.d.vi, d.d.en, 9); A.later(w.flatMap(l => [`${l}_in_${d.id}`, 120, `${l}_if_${d.id}`, 200])); }
-  if (e === 'alarm') { A.sfx.alarm(); A.later(w.map(l => l + '_say_alarm')); } if (e === 'call') A.sfx.alarm(); if (e === 'fling' && performance.now() - lastKnock > 200) { lastKnock = performance.now(); A.sfx.mat('crisp', .8); }
-  if (e === 'caught') { A.sfx.no(); A.later(w.map(l => l + '_say_caught')); } if (e === 'slip') { A.sfx.no(); A.later(w.map(l => l + '_say_slip')); } if (e === 'saved') { A.sfx.good(); A.later(w.map(l => l + '_say_saved')); } if (e === 'won') { A.sfx.good(); A.later(w.map(l => l + '_say_won')); }
-  if (e === 'trail' && colony.time - lastTrail > 45) { lastTrail = colony.time; A.later(w.map(l => l + '_say_trail')); } if (e === 'born') A.later(w.map(l => l + '_say_born'));
+  const quiet = tale.busy, say = ids => { if (!quiet) A.later(ids); }; // đang kể chuyện thiên địch thì các câu khác nhường lời
+  if (e === 'like' || e === 'dislike' || e === 'ignore') { const f = d.d; seen('food', f.id); tag(f.id, f.vi, f.en, 10); say(w.flatMap(l => e === 'like' ? [`${l}_ff_${f.id}`, 200] : [`${l}_say_${e}`, 120, `${l}_ff_${f.id}`, 200])); }
+  if (e === 'foe') { seen('foe', d.id); tag(null); } tale.event(e, d);
+  if (e === 'alarm' || e === 'call') A.sfx.alarm(); if (e === 'caught' || e === 'slip') A.sfx.no(); if (e === 'saved' || e === 'won' || e === 'shoo') A.sfx.good(); if (e === 'fling' && performance.now() - lastKnock > 200) { lastKnock = performance.now(); A.sfx.mat('crisp', .8); }
+  if (e === 'trail' && colony.time - lastTrail > 45) { lastTrail = colony.time; say(w.map(l => l + '_say_trail')); } if (e === 'born') say(w.map(l => l + '_say_born'));
   if (e === 'finished') A.sfx.good(); if (e === 'poke') A.sfx.mat(d.ph.mat); if (e === 'crack') { A.sfx.mat(d.ph.skin ? 'soft' : 'hard'); setTimeout(() => A.sfx.mat('crisp', .7), 60); } if (e === 'knock' && performance.now() - lastKnock > 130) { lastKnock = performance.now(); A.sfx.mat(d.ph.mat, .5); }
 }
 function seen(kind, id) { const k = kind + ':' + id, n = !state.seen[k]; state.seen[k] = (state.seen[k] || 0) + 1; persist(); return n; }
@@ -147,6 +150,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 
 // ---------- Khay thức ăn ----------
 const thumbs = {};
+const note = makeNote({ langs: app.langs, thumbs, resized: () => started && aim() });
+const tale = makeTale({ langs: app.langs, colony, here: () => started && mode === 'feed', info: id => [info[id][1], info[id][2]], area: () => ({ ...rig.box, w: rig.box.w - 62 }), project: (p, up) => { tmp.set(p.x, p.y + up, p.z); const D = tmp.distanceTo(cam.position); tmp.project(cam); return tmp.z > 1 ? null : [(tmp.x + 1) / 2 * W0, (1 - tmp.y) / 2 * H0, H0 / 2 / Math.tan(cam.fov * Math.PI / 360) / D]; } }, note);
 /** Chụp ảnh nhỏ của một vật 3D để làm nút. Đèn giống hệt đèn ngoài vườn (bóng không với tới), để chất liệu dựng ở đây dùng lại được khi vật ra sân, không phải dựng lần hai. */
 function shots(list) {
   const s = new THREE.Scene(); s.environment = env; s.add(new THREE.HemisphereLight(0xffffff, 0xb08a60, 1.1)); const d = new THREE.DirectionalLight(0xfff0d2, 2.6); d.position.set(-3, 6, 4); s.add(d); const c = new THREE.PerspectiveCamera(28, 1, .1, 40), n = 176; d.castShadow = QUAL[q].shadow > 0; d.shadow.mapSize.set(16, 16); d.shadow.camera.far = 1; renderer.setPixelRatio(1); renderer.setSize(n, n, false); renderer.setClearColor(0, 0);
@@ -154,6 +159,7 @@ function shots(list) {
 }
 const foodShots = () => FOODS.map(f => ({ id: f.id, make: g => { const o = makeFood(f.id); o.rotation.y = f.id === 'chili' || f.id === 'cinnamon' ? .5 : f.id === 'cheese' ? .9 : f.id === 'watermelon' || f.id === 'apple' ? .25 : -.35; g.add(o); } }));
 const foeShots = () => FOES.map(f => ({ id: f.id, r: .74, at: [f.id === 'f_centipede' ? 0 : .06, .2, 0], x: 1.6, y: 1.9, z: 2.6, make: g => showcase(f.id, makeFoe(f.id, g, false), .6, f.id === 'f_centipede' ? .58 : f.id === 'f_raid' ? .8 : .92) }));
+const homeShots = () => ['worker', 'soldier'].map(k => ({ id: 'k_' + k, r: .74, at: [k === 'soldier' ? .1 : .06, .24, 0], x: 1.6, y: 1.5, z: 2.6, make: g => { const w = new AntCrew(g, 1, { seg: 17 }), a = newAnt(1, k, LABSCALE['k_' + k] * (k === 'soldier' ? .68 : .78)); w.begin(); w.add(a); w.end(); } }));
 const kindShots = () => SPECIES.map(p => ({ id: p.id, r: .74, at: [.02, .22, 0], x: 1.6, y: 1.5, z: 2.6, make: g => { const made = makeSpecies(p.id, 17), w = new AntCrew(g, 1, { seg: 17, made }), a = newAnt(1, 'worker', labFit(made) * .84); a.tilt = -(made.tilt || 0); w.begin(); w.add(a); w.end(); } }));
 const labFit = made => { made.body.computeBoundingBox(); made.gaster.computeBoundingBox(); return Math.min(1.42, 1.78 / (made.body.boundingBox.max.x - made.gaster.boundingBox.min.x - made.fit.gaster[0])); };
 function tray() {
@@ -170,7 +176,7 @@ const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let hint = 0;
 const cast = (x, y, c) => { v2.set(x / W0 * 2 - 1, 1 - y / H0 * 2); ray.setFromCamera(v2, c); return ray; };
 function dropAt(x, y) { const h = cast(x, y, cam).intersectObject(W.ground)[0]; if (!h) return false; if (foeOf[picked]) { if (!colony.foes.add(picked, h.point.x, h.point.z)) { const f = foeOf[picked]; name('i', picked, f.vi, f.en, true); } hint = 0; return true; } colony.drop(picked, h.point.x, h.point.z, size); hint = 0; return true; }
 [...$('#sizes').children].forEach((b, i) => b.onclick = () => { size = i; A.sfx.tap(); [...$('#sizes').children].forEach((q, k) => { q.classList.toggle('on', k === i); q.setAttribute('aria-pressed', k === i); }); });
-$('#tidy').onclick = () => { A.sfx.tap(); colony.tidy(); tag(null); };
+$('#tidy').onclick = () => { if (tale.busy) A.hush(); A.sfx.tap(); colony.tidy(); tale.reset(); tag(null); };
 $('#enemy').onclick = () => { A.sfx.tap(); const t = $('#foods'), g = $('.group.foes'), far = t.scrollLeft < g.offsetLeft - t.offsetLeft - t.clientWidth / 2; t.scrollTo({ left: far ? g.offsetLeft - t.offsetLeft : 0, behavior: calm ? 'auto' : 'smooth' }); };
 $('#scent').onclick = () => { A.sfx.tap(); colony.showTrail = !colony.showTrail; $('#scent').classList.toggle('on', colony.showTrail); $('#scent').setAttribute('aria-pressed', colony.showTrail); };
 
@@ -281,13 +287,14 @@ function frame(t) {
 }
 function tick(dt) {
   if (shadowDue || ++fno % QUAL[q].every === 0) { renderer.shadowMap.needsUpdate = true; shadowDue = false; }
-  colony.step(dt); if (tagT > 0 && (tagT -= dt) <= 0 && mode !== 'model') tag(null); if (hint > 0) hint -= dt;
+  colony.step(dt); tale.tick(dt); if (tagT > 0 && (tagT -= dt) <= 0 && mode !== 'model') tag(null); if (hint > 0) hint -= dt;
   const ring = $('#hint'); ring.hidden = !(mode === 'feed' && hint > 0 && !colony.foods.length);
   if (view === 'world') {
     colony.draw(); W.focus(rig.x, rig.y, rig.z, rig.d * .36); W.lip.visible = mode === 'nest' || !started; const b = rig.box || (rig.box = free()), e = Math.min(1, dt * (calm ? 30 : 3.2)); let gx = rig.gx + rig.px, gy = rig.gy, gz = rig.gz, gd = rig.gd * rig.zoom, yaw = rig.gyaw, pit = rig.gpitch; if (mode === 'nest') gy += rig.py; else gz -= rig.py;
+    { const at = mode === 'feed' && !follow && !calm && rig.zoom > .97 ? tale.look() : null, k = Math.min(1, dt * 1.7); if (at) { const m = rig.lk < .02 ? 1 : k; rig.lx += (at.x - rig.lx) * m; rig.lz += (at.z - rig.lz) * m; } rig.lk += ((at ? 1 : 0) - rig.lk) * k; if (rig.lk > .002) { gx += (rig.lx - gx) * (b.w > b.h ? .35 : .55) * rig.lk; gz += (rig.lz - gz) * .35 * rig.lk; gd *= 1 - .16 * rig.lk; } } // đang kể thì máy quay ngả nhẹ về phía con vật
     if (follow) { const s = follow.scale * CASTE[follow.caste].size; gx = follow.pos.x; gy = follow.pos.y + .2; gz = follow.pos.z; gd = 9 + s * 3.4; if (follow.layer === 'nest') { yaw = .22; pit = .3; } else { yaw = .3; pit = .5; } }
     const q = follow ? Math.min(1, dt * 6) : e; rig.x += (gx - rig.x) * q; rig.y += (gy - rig.y) * q; rig.z += (gz - rig.z) * q; rig.d += (gd - rig.d) * e; rig.yaw += (yaw - rig.yaw) * e; rig.pitch += (pit - rig.pitch) * e;
-    const cp = Math.cos(rig.pitch); cam.position.set(rig.x + Math.sin(rig.yaw) * cp * rig.d, rig.y + Math.sin(rig.pitch) * rig.d, rig.z + Math.cos(rig.yaw) * cp * rig.d); cam.lookAt(rig.x, rig.y, rig.z); cam.aspect = W0 / H0; cam.setViewOffset(W0, H0, W0 / 2 - (b.x + b.w / 2), H0 / 2 - (b.y + b.h / 2), W0, H0); cam.updateMatrixWorld(); if (mode === 'nest') placePins(cam); renderer.render(world, cam);
+    const cp = Math.cos(rig.pitch); cam.position.set(rig.x + Math.sin(rig.yaw) * cp * rig.d, rig.y + Math.sin(rig.pitch) * rig.d, rig.z + Math.cos(rig.yaw) * cp * rig.d); cam.lookAt(rig.x, rig.y, rig.z); { const ox = W0 / 2 - (b.x + b.w / 2), oy = H0 / 2 - (b.y + b.h / 2); if (rig.ox === null || calm) { rig.ox = ox; rig.oy = oy; } rig.ox += (ox - rig.ox) * e; rig.oy += (oy - rig.oy) * e; } cam.aspect = W0 / H0; cam.setViewOffset(W0, H0, rig.ox, rig.oy, W0, H0); cam.updateMatrixWorld(); if (mode === 'nest') placePins(cam); if (mode === 'feed') tale.flags(dt); renderer.render(world, cam);
   } else if (view === 'lab') {
     if (labSpin && !calm) labYaw += dt * .16; labAnt.t += dt; labAnt.gait += ((labWalk ? 1 : 0) - labAnt.gait) * Math.min(1, dt * 6); if (labWalk) labAnt.phase += dt * 1.1; labAnt.feel = .22; labAnt.pos.set(0, 0, 0); labCrew.begin(); if (PARTS[labKind]) labCrew.add(labAnt); labCrew.end(); { const e = extra.get(labKind); if (e?.crew) { e.crew.begin(); e.crew.add(labAnt); e.crew.end(); } else if (e?.foe) showcase(labKind, e.foe, labAnt.t, e.scale, labAnt.gait); } if (labKind === 'k_larva') labBrood.k_larva.rotation.y = Math.sin(labAnt.t * 1.3) * .12;
     const b = rig.box || free(), need = Math.max(2.75 / b.w, 1.75 / b.h) * H0, d = need / 2 / Math.tan(labCam.fov * Math.PI / 360) * labZoom, cp = Math.cos(labPitch); labCam.position.set(Math.sin(labYaw) * cp * d, .2 + Math.sin(labPitch) * d, Math.cos(labYaw) * cp * d); labCam.lookAt(0, .2, 0); labCam.aspect = W0 / H0; labCam.setViewOffset(W0, H0, W0 / 2 - (b.x + b.w / 2), H0 / 2 - (b.y + b.h / 2), W0, H0); labCam.updateMatrixWorld(); placePins(labCam); renderer.render(lab, labCam);
@@ -297,7 +304,7 @@ new MutationObserver(() => { if (['letters', 'blend', 'tone', 'story', 'song'].i
 
 // ---------- Mở app ----------
 if (location.hash !== '#test') renderer.setAnimationLoop(null);
-lights(); shots([...foodShots(), ...foeShots()]); lang(state.lang); tray(); soundBtn(); castes(); $('#seedn').textContent = state.seeds; $('#count').textContent = colony.ants.length;
+lights(); shots([...foodShots(), ...foeShots(), ...homeShots()]); lang(state.lang); tray(); soundBtn(); castes(); $('#seedn').textContent = state.seeds; $('#count').textContent = colony.ants.length;
 for (const [k, i] of [['#tidy', 'broom'], ['#scent', 'scent'], ['#enemy', 'spider'], ['#adult', 'people'], ['#close', 'x']]) $(k).innerHTML = ico(i); $('#unfollow').prepend(el('i', '', ico('back')));
 $('#nav').hidden = $('#tray').hidden = $('#tools').hidden = true; mode = 'feed'; rig.gyaw = .3; resize(); rig.box = { x: 0, y: 0, w: W0, h: H0 }; Object.assign(rig, { x: 0, y: -9, z: 4, d: 110, yaw: -.35, pitch: .3 }); 
 for (let i = 0; i < 260; i++) colony.step(.05); addEventListener('resize', resize);
@@ -307,5 +314,5 @@ requestAnimationFrame(frame);
 const btn = $('#play'), open = () => { if (started) return; A.unlock(); started = true; document.body.classList.add('in'); $('#start').remove(); $('#nav').hidden = false; app.told.feed = 1; go('feed'); const w = app.langs(); A.say(w.flatMap(l => [`${l}_say_welcome`, 150]).concat(w.flatMap(l => [`${l}_say_feed`, 150]))); hint = 14; };
 A.loadVoices(p => { $('#load').style.setProperty('--p', Math.round(p * 100) + '%'); }).catch(() => { $('#load').textContent = 'Chưa tải được giọng đọc. App vẫn chạy, nhưng không có tiếng cô giáo. Tải lại trang để thử lần nữa.'; return 'quiet'; }).then(q => { btn.disabled = false; btn.onclick = open; if (q !== 'quiet') $('#load').hidden = true; });
 store.connect(state.savedAt, v => { Object.assign(state, { seen: v.seen || {}, seeds: v.seeds || 0 }); $('#seedn').textContent = state.seeds; if (!started && v.colony?.ants) { while (colony.ants.length < Math.min(60, v.colony.ants)) colony.spawn(colony.soldiers() < (v.colony.soldiers || Math.ceil(v.colony.ants / 6)) ? 'soldier' : 'worker'); if (v.colony.stores) { colony.stores = v.colony.stores; colony.drawStores(); } colony.born = v.colony.born || 0; $('#count').textContent = colony.ants.length; } });
-window.__app = { colony, go, tick, rig, learn, stage, state, A, tapAt, choose, set follow(a) { follow = a; $('#follow').hidden = false; }, setKind, hold: () => hold, cam, gl: renderer, world, lab, gov, setQ, watch, gfx, q: () => q };
+window.__app = { colony, tale, note, go, tick, rig, learn, stage, state, A, tapAt, choose, set follow(a) { follow = a; $('#follow').hidden = false; }, setKind, hold: () => hold, cam, gl: renderer, world, lab, gov, setQ, watch, gfx, q: () => q };
 void DOOR; void WALL; void TANK; void ground; void FACTOR; void STRIDE;

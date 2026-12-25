@@ -130,3 +130,20 @@ dialog{border:0;padding:0;border-radius:26px;max-width:min(680px,94vw);max-heigh
 @media (max-height:560px) and (orientation:landscape){#bar{align-items:flex-start}#tag{font-size:20px;padding:4px 16px 6px}#tag small{display:none}#desc{font-size:12.5px;line-height:1.3}.grains i{display:none}.grains span{margin-left:0}.grains{margin-top:3px}}
 @media (max-width:860px) and (orientation:landscape){#stats #ants{display:none}#tag{white-space:nowrap}}
 @media (max-width:760px) and (orientation:landscape){#tag{flex-direction:column;align-items:center}#lang button{padding-left:9px;padding-right:9px}}
+
+/* thẻ ghi chú: kể chuyện thiên địch, thời tiết */
+#note{position:fixed;left:calc(108px + var(--sl));right:calc(70px + var(--sr));top:calc(70px + var(--st));max-width:940px;margin:0 auto;z-index:4;display:flex;flex-wrap:wrap;gap:0 8px;background:#fff;border-radius:26px;box-shadow:0 5px 0 var(--edge);padding:8px 10px 10px 12px}
+#note .say{flex:1 1 60%;display:flex;align-items:center;gap:16px;text-align:left}#note .shut{background:#f4e6d4}
+.face{flex:none;width:112px;display:grid;justify-items:center;text-align:center}.face canvas{width:86px;height:86px}.face .pic{width:78px}.face small{font:700 16px/1.15 var(--read);border-radius:7px;padding:0 5px}.face small.now{background:var(--sun);color:var(--ink)}
+.lines{display:grid;gap:6px}.ln{font:700 clamp(18px,2.9vmin,28px)/1.3 var(--read)}#note .en{color:#1f5fae}.ln.vi+.ln.en{font-size:clamp(15px,2.15vmin,21px)}#note .word.now{color:var(--ink)}
+.noted #tag small{display:none}
+/* nhãn gắn trên con vật đang được kể */
+#flags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.flag,.stem{position:absolute;left:0;top:0;will-change:transform;--bg:#fff;--ed:var(--edge)}.flag{text-align:center;white-space:nowrap;font:700 18px/1.12 var(--read)}
+.flag .in{display:block;background:var(--bg);border-radius:12px;padding:2px 11px 4px;box-shadow:0 2px 0 var(--ed)}
+.flag b{display:block;font:inherit}.flag .en{color:#1f5fae}.flag .vi+.en{font-size:.72em}
+.stem{height:4px;margin-top:-2px;background:var(--bg);transform-origin:0 50%;border-radius:2px;box-shadow:0 1px 2px #35200f59}.stem::after{content:'';position:absolute;right:-5px;top:-4px;width:12px;height:12px;border-radius:50%;background:inherit;box-shadow:inherit}
+.foe{--bg:#ffe3d2;--ed:#cf9474}.flag.foe .vi{color:#7c2a14}#flags .hot{--bg:var(--sun);--ed:var(--sun2)}.flag.hot{z-index:1}.flag.hot b{color:var(--ink)}
+@media (orientation:portrait) and (max-width:900px){#note{left:10px;right:10px;top:calc(62px + var(--st))}.noted #tools{top:calc(78px + var(--st) + var(--note,0px))}.noted #tag{top:calc(100% + 12px + var(--note,0px))}}
+@media (max-width:640px) and (orientation:portrait){.face{width:74px}.face canvas,.face .pic{width:62px;height:62px}.face small{font-size:13px}#note .say{gap:10px}.ln:not(.on){display:none}.ln,.ln.vi+.ln.en{font-size:19px}.flag{font-size:14.5px}.flag .in{padding:1px 8px 3px}#note{border-radius:20px;padding:6px 7px 9px 6px}}
+@media (max-height:560px) and (orientation:landscape){#note{left:calc(94px + var(--sl));right:calc(10px + var(--sr));top:auto;bottom:calc(10px + var(--sb));max-width:none;border-radius:20px;padding:5px 8px 8px}.noted[data-mode=feed] #tray{display:none}.face{width:70px}.face canvas,.face .pic{width:58px;height:58px}.face small{display:none}.ln:not(.on){display:none}.ln,.ln.vi+.ln.en{font-size:18px}.flag{font-size:14.5px}.flag .in{padding:1px 8px 3px}}

@@ -28,6 +28,7 @@ App viết bằng JavaScript thuần, không cần bước đóng gói. Sau mỗ
 | `js/data.js`, `js/rimes.js` | chữ, vần, truyện, bài hát, món ăn |
 | `js/species.js` | các loài kiến |
 | `js/foes.js` | thiên địch của kiến |
+| `js/tale.js` | lời kể khi thiên địch xuất hiện, thẻ ghi chú và nhãn trên sân kiến |
 | `js/sim.js` | hành vi của đàn kiến |
 | `js/world.js` | bể kiến và tổ |
 | `js/learn.js` | các màn học |
