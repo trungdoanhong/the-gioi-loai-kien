@@ -1,7 +1,7 @@
 // Hành vi đàn kiến. Kiến đi dạo, ngửi thấy mùi, sờ thử, rồi tuỳ món mà uống, cắn, khiêng, bỏ đi hoặc tránh xa.
 // Con nào tìm thấy đồ ngon thì vừa về vừa rải mùi, và gọi thêm bạn ra theo đường mùi đó.
 import * as THREE from '../lib/three.module.min.js';
-import { AntCrew, newAnt, STRIDE, CASTE, tinted } from './ant.js';
+import { AntCrew, crewParts, newAnt, STRIDE, CASTE, tinted } from './ant.js';
 import { ROOMS, NODES, route, ground, DOOR, WALL, TANK } from './world.js';
 import { makeFood, FACTOR, SIZES, PHYS, shape, bite, takeGrains, wrinkle, pierce, split, flatten, rehull, freeFood } from './foods.js';
 import { poly, disc, edge, overlap } from './body.js';
@@ -154,8 +154,8 @@ export class Colony {
     for (const a of this.ants) { const step = a.layer === 'nest' ? deep : pace; a.t += step; const x0 = a.pos.x, y0 = a.pos.y, z0 = a.pos.z; if (a.layer === 'top') this.stepTop(a, step); else if (a.layer === 'nest') this.stepNest(a, step); else this.stepDoor(a, step); const moved = Math.min(.4, Math.hypot(a.pos.x - x0, a.pos.y - y0, a.pos.z - z0)); a.phase += (a.back ? -1 : 1) * moved / (STRIDE * a.scale * CASTE[a.caste].size); a.gait += ((moved > step * .12 ? 1 : 0) - a.gait) * Math.min(1, dt * 9); }
     this.stepClods(dt); this.foes.step(dt); this.watchOut(dt); this.separate(); this.stepBrood(dt); this.stepTrail(dt);
   }
-  /** Dựng bản kiến nhiều chi tiết, dùng khi con kiến hiện to trên màn hình. Gọi sau khi khu vườn đã hiện. */
-  detail() { return this.near ||= new AntCrew(this.scene, MAX_ANTS + 10); }
+  /** Dựng dần bản kiến nhiều chi tiết, dùng khi con kiến hiện to trên màn hình. Gọi sau khi khu vườn đã hiện. */
+  *detail() { yield* crewParts(12); this.near ||= new AntCrew(this.scene, MAX_ANTS + 10, { seg: 12 }); yield; }
   /** px: số điểm ảnh của một đơn vị dài khi đứng cách máy quay một đơn vị. Con nào hiện ngắn hơn 64 điểm ảnh thì vẽ bằng bản ít mặt, nhìn không khác mà nhẹ hơn sáu lần. */
   draw(cam, px) {
     const F = this.far, N = this.near; F.begin(); N?.begin();

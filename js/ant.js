@@ -157,6 +157,10 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), K = new THREE.Vector3(),
 
 /** Báo trước là mỗi bản sao có màu riêng, để chất liệu được dựng đúng một lần ngay từ đầu. */
 export const tinted = m => { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); return m; };
+// Hình thân và bụng của ba loại kiến là phần nặng nhất. crewParts dựng sẵn, mỗi bước một mảnh; AntCrew tạo sau thì lấy ra dùng, chưa có thì tự dựng.
+const PART = { body: (c, seg) => bodyGeo(c, seg), gaster: (c, seg) => gasterGeo(CASTE[c].glen, CASTE[c].grad, seg, c === 'queen' ? 0x4a1d0e : C.gaster, c === 'queen') }, ready = new Map();
+const part = (k, c, seg) => { const id = k + c + seg, g = ready.get(id) || PART[k](c, seg); ready.delete(id); return g; };
+export function* crewParts(seg) { for (const c of ['worker', 'soldier', 'queen']) for (const k in PART) { ready.set(k + c + seg, PART[k](c, seg)); yield; } }
 export class AntCrew {
   constructor(scene, max, { seg = 12, shadow = true, bump = null, made = null } = {}) { // made: hình của một loài khác, dựng trong species.js
     this.max = max; this.fit = made ? { worker: made.fit } : CASTE; this.leg = made?.leg || 1; this.legR = made?.legR || 1; const LC = made?.legCol ?? C.leg, FC = made?.legCol ?? 0xa8642a, AC = made?.antCol ?? made?.legCol ?? 0xa05a26;
@@ -166,8 +170,7 @@ export class AntCrew {
     const add = (k, g, n, mt = mat) => { const o = new THREE.InstancedMesh(g, mt, n); o.count = 0; o.frustumCulled = false; o.castShadow = shadow; o.receiveShadow = true; scene.add(o); this.m[k] = o; };
     if (made) { add('worker', made.body, max); add('workerG', made.gaster, max, shiny); }
     else for (const c of ['worker', 'soldier', 'queen']) {
-      const n = c === 'worker' ? max : Math.min(max, 24), q = CASTE[c];
-      add(c, bodyGeo(c, seg), n); add(c + 'G', gasterGeo(q.glen, q.grad, seg, c === 'queen' ? 0x4a1d0e : C.gaster, c === 'queen'), n, shiny);
+      const n = c === 'worker' ? max : Math.min(max, 24); add(c, part('body', c, seg), n); add(c + 'G', part('gaster', c, seg), n, shiny);
     }
     for (const k in this.m) tinted(this.m[k]); const far = seg < 10, rad = far ? 4 : hi ? 14 : 6, B = (g, n, l) => hi ? bristle(g, n, l) : g;
     add('femur', B(segGeo(far ? [[0, .6], [.35, 1.4], [1, .65]] : [[0, .45], [.06, .8], [.2, 1.2], [.42, 1.42], [.7, 1.08], [.92, .8], [1, .62]], rad, LC), 10, 1.9), max * 6, legM);

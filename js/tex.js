@@ -85,9 +85,11 @@ export function setDetail(a, b, r) {
 }
 /** Ảnh nền. */
 export function photo(n) { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; const set = im => { t.image = im; t.needsUpdate = true; }; if (got[n]) set(got[n]); else need(picture(n).then(set)); return t; }
-/** Vân nhăn li ti như vỏ đầu kiến. */
-export const rugose = () => made.rug ||= { get grain() {
-  if (this.g) return this.g; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round'; let s = 3; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 5200; i++) { const x = R() * 512, y = R() * 512, v = R() < .5 ? 60 + R() * 50 : 165 + R() * 70, a = (R() - .5) * .9; g.strokeStyle = `rgba(${v},${v},${v},.5)`; g.lineWidth = 1 + R() * 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * (5 + R() * 14), y + Math.sin(a) * (5 + R() * 14)); g.stroke(); }
-  return this.g = grain('rug', 512, undefined, g.getImageData(0, 0, 512, 512).data);
-} };
+/** Vân nhăn li ti như vỏ đầu kiến. Vẽ tay 5200 nét nên chia ra nhiều bước; ai cần ngay thì vẽ một mạch. */
+export const rugose = () => made.rug ||= { get grain() { if (!this.g) { if (!this.px) for (const _ of scratch(this)); this.g = grain('rug', 512, undefined, this.px); this.px = null; } return this.g; } };
+export function* rugoseSteps() { const o = rugose(); if (!o.g && !o.px) yield* scratch(o); }
+function* scratch(o) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round'; let s = 3; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5200; i++) { const x = R() * 512, y = R() * 512, v = R() < .5 ? 60 + R() * 50 : 165 + R() * 70, a = (R() - .5) * .9; g.strokeStyle = `rgba(${v},${v},${v},.5)`; g.lineWidth = 1 + R() * 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * (5 + R() * 14), y + Math.sin(a) * (5 + R() * 14)); g.stroke(); if (i % 650 === 649) yield; }
+  if (!o.g) o.px = g.getImageData(0, 0, 512, 512).data;
+}

@@ -1,11 +1,11 @@
 import * as THREE from '../lib/three.module.min.js';
 import { pwa, keep, kept } from './pwa.js';
-import { AntCrew, newAnt, CASTE, STRIDE, eggGeo, larvaGeo, pupaGeo } from './ant.js';
+import { AntCrew, crewParts, newAnt, CASTE, STRIDE, eggGeo, larvaGeo, pupaGeo } from './ant.js';
 import { buildWorld, studioEnv, gardenBackdrop, ROOMS, ground, DOOR, WALL, TANK, placeAt } from './world.js';
 import { WORDS } from './rimes.js';
 import { Colony } from './sim.js';
 import { makeFood, FACTOR, PHYS, freeFood } from './foods.js';
-import { tex, tri, setDetail, setSharp, settled, pending, have, fetchTex } from './tex.js';
+import { tex, tri, setDetail, setSharp, settled, pending, have, fetchTex, rugoseSteps } from './tex.js';
 import { FOODS, FOOD_GROUPS, INFO, LETTERS_VI, LETTERS_EN, BLEND_EN, STORIES } from './data.js';
 import { SPECIES, speciesOf, makeSpecies, labFit } from './species.js';
 import { FOES, foeOf, makeFoe, showcase } from './foes.js';
@@ -58,7 +58,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 const canvas = $('#gl'); let renderer; bar(.03); await nap(16);
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: q < 3, powerPreference: 'high-performance' }); }
 catch { $('#start').classList.add('fail'); $('#load').textContent = 'Máy này chưa bật được đồ hoạ 3D. Hãy thử mở bằng Chrome hoặc Safari bản mới.'; throw new Error('no webgl'); }
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
+renderer.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname); /* hỏi lỗi từng chất liệu làm máy phải chờ card, chỉ cần lúc sửa app */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
 { // máy không có card đồ hoạ (trình duyệt tự vẽ bằng CPU) thì vào thẳng mức nhẹ nhất
   let name = ''; try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); name = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { /* không đọc được tên card */ }
   if (gfx.q === undefined && !gfx.m && /swiftshader|llvmpipe|software|basic render|warp/i.test(name)) q = 4;
@@ -79,7 +79,7 @@ const labSeg = fine ? 44 : 32;
 function* buildLab() {
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.62, .14, 72), tri(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95 }), tex('top'), 1.15, .14)); plate.position.y = -.07; plate.receiveShadow = true; lab.add(plate); yield;
   const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: .4 }), 420), M = new THREE.Matrix4(), c = new THREE.Color(), cs = [0xd8cbb6, 0xc4ad8c, 0xa98660, 0x7a5f48, 0xe4d9c6]; for (let i = 0; i < 420; i++) { const h = n => { const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }, a = h(1) * 6.2832, d = Math.sqrt(h(2)) * 1.5, r = .004 + h(3) ** 5 * .022; M.makeScale(r, r * .8, r).setPosition(Math.cos(a) * d, r * .3, Math.sin(a) * d); m.setMatrixAt(i, M); m.setColorAt(i, c.set(cs[i % 5])); } m.castShadow = m.receiveShadow = true; lab.add(m); yield;
-  labCrew = new AntCrew(lab, 1, { seg: labSeg }); yield;
+  yield* rugoseSteps(); yield* crewParts(labSeg); labCrew = new AntCrew(lab, 1, { seg: labSeg }); yield;
   for (const [k, g] of [['k_egg', eggGeo], ['k_larva', larvaGeo], ['k_pupa', pupaGeo]]) { const o = new THREE.Mesh(g(Math.round(labSeg * (k === 'k_egg' ? .9 : k === 'k_larva' ? .68 : .77))), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: .5, sheen: .4 })); o.castShadow = o.receiveShadow = true; o.visible = false; o.scale.setScalar(k === 'k_egg' ? 4.6 : k === 'k_larva' ? 2.1 : 2); lab.add(o); labBrood[k] = o; yield; }
 }
 const labCam = new THREE.PerspectiveCamera(30, 1, .05, 60); let labKind = 'k_worker', labYaw = .5, labPitch = .34, labZoom = 1, labWalk = false, labSpin = true;
@@ -89,13 +89,17 @@ const LABSCALE = { k_worker: 1.55, k_soldier: .98, k_queen: .54 };
 // ---------- Trạng thái màn hình ----------
 let mode = 'feed', view = 'world', W0 = 1, H0 = 1, follow = null, picked = 'honey', size = 1, started = false;
 const rig = { x: 0, y: 0, z: 0, d: 60, yaw: 0, pitch: .8, gx: 0, gy: 0, gz: 0, gd: 60, gyaw: 0, gpitch: .8, zoom: 1, px: 0, py: 0, ox: null, oy: 0, lk: 0, lx: 0, lz: 0 };
-const app = { state, stage, told: {}, langs, earn, backdrop(v, sc) { view = v; need(v); scene(sc); } };
+const app = { state, stage, told: {}, langs, earn, backdrop(v, sc) { view = v; shadowDue = true; need(v); scene(sc); } };
 const learn = makeLearn(app);
 const L2 = (vi, en) => state.lang === 'en' ? en : vi;
 const info = Object.fromEntries([...INFO, ...[...SPECIES, ...FOES].map(s => [s.id, s.vi, s.en, ...s.f])].map(i => [i[0], i]));
 
 const px = () => { const Q = QUAL[q]; return Math.max(.5, Math.min(devicePixelRatio || 1, Q.dpr, Math.sqrt(Q.mp * 1e6 / Math.max(1, W0 * H0)))); };
-function lights() { const n = QUAL[q].shadow; for (const l of [W.sun, ll, stage.sun]) { const s = l === stage.sun ? Math.min(1024, n) : n; l.castShadow = n > 0; if (n && l.shadow.mapSize.x !== s) { l.shadow.mapSize.set(s, s); l.shadow.map?.dispose(); l.shadow.map = null; } } shadowDue = true; }
+const shades = {}; // bản đồ bóng theo cỡ. Các cảnh dùng chung vì mỗi lúc chỉ vẽ một cảnh: đỡ tốn bộ nhớ của card
+function lights() {
+  const n = QUAL[q].shadow, use = new Set(); for (const l of [W.sun, ll, stage.sun]) { l.castShadow = n > 0; if (!n) continue; const s = l === stage.sun ? Math.min(1024, n) : n; use.add(s); l.shadow.mapSize.set(s, s); l.shadow.map = shades[s] ||= new THREE.WebGLRenderTarget(s, s, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); l.shadow.camera.updateProjectionMatrix(); }
+  for (const s in shades) if (!use.has(+s)) { shades[s].dispose(); delete shades[s]; } shadowDue = true;
+}
 function setQ(n, keep) {
   q = Math.max(0, Math.min(4, n)); lights(); setDetail(QUAL[q].aniso, QUAL[q].bump, renderer); renderer.setPixelRatio(px()); renderer.setSize(W0, H0, false);
   if (keep) { if ((gfx.m || 'auto') === 'auto') gfx.q = q; try { localStorage.setItem(GKEY, JSON.stringify(gfx)); } catch { /* máy chặn lưu */ } }
@@ -109,7 +113,7 @@ async function warm(tell) { const t0 = performance.now(); for (let n; performanc
 
 // ---------- Việc làm dần sau khi khu vườn đã hiện ----------
 // Mỗi khung hình làm một ít để hình không khựng. Mỗi việc là một dãy bước; bước trả về true nghĩa là phải chờ, khung hình sau làm tiếp.
-const todo = []; let busy = 0;
+const todo = []; let busy = 0, rest = 0; // rest: nghỉ tay tới lúc này, để đoạn máy quay bay vào vườn không khựng
 function work(ms) { const t = performance.now(); while (todo.length && performance.now() - t < ms) { const r = todo[0].gen.next(); if (r.done) todo.shift(); else if (r.value) return; } }
 /** Bé mở màn này trước lượt thì dựng nốt ngay, màn hình giữ hình cũ tới khi xong. */
 async function need(k) {
@@ -321,7 +325,7 @@ let last = 0, fno = 0;
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden || window.__app.still || brew || busy) { last = 0; return; }
   const gap = t - last; if (last && gap < (started ? 10 : 28)) return; // màn 120 Hz trở lên: vẽ 60 khung hình mỗi giây là đủ mượt, máy đỡ nóng; màn chờ thì 30 là đủ
-  if (todo.length) { gov.skip = Math.max(gov.skip, 20); work(started ? 5 : 16); } if (last) watch(gap); last = t; tick(Math.min(.05, gap / 1000 || .016));
+  if (todo.length) { gov.skip = Math.max(gov.skip, 20); if (t > rest) work(started ? 5 : 16); } if (last) watch(gap); last = t; tick(Math.min(.05, gap / 1000 || .016));
 }
 function tick(dt) {
   if (shadowDue || ++fno % QUAL[q].every === 0) { renderer.shadowMap.needsUpdate = true; shadowDue = false; }
@@ -349,7 +353,7 @@ lights(); compile('world'); await nap(); // chất liệu được dựng ở lu
 lang(state.lang); tray(); soundBtn(); castes(); $('#seedn').textContent = state.seeds; $('#count').textContent = colony.ants.length;
 for (const [k, i] of [['#tidy', 'broom'], ['#scent', 'scent'], ['#enemy', 'spider'], ['#adult', 'people'], ['#close', 'x']]) $(k).innerHTML = ico(i); $('#unfollow').prepend(el('i', '', ico('back')));
 $('#nav').hidden = $('#tray').hidden = $('#tools').hidden = true; mode = 'feed'; rig.gyaw = .3; resize(); rig.box = { x: 0, y: 0, w: W0, h: H0 }; Object.assign(rig, { x: 0, y: -9, z: 4, d: 110, yaw: -.35, pitch: .3 }); addEventListener('resize', resize);
-function enter() { if (started) return; started = true; document.body.classList.add('in'); $('#start').remove(); $('#nav').hidden = false; app.told.feed = 1; go('feed', true); voices.then(() => { hello(); A.later(langs().flatMap(l => [`${l}_say_feed`, 150])); }); hint = 14; }
+function enter() { if (started) return; started = true; rest = performance.now() + 1000; document.body.classList.add('in'); $('#start').remove(); $('#nav').hidden = false; app.told.feed = 1; go('feed', true); voices.then(() => { hello(); A.later(langs().flatMap(l => [`${l}_say_feed`, 150])); }); hint = 14; }
 await spread(function* () { for (let i = 0; i < 260; i++) { colony.step(.05); if (i % 10 === 9) yield; } }()); bar(.65);
 await settled(); await warm(n => bar(.65 + .3 * n));
 if ((gfx.m || 'auto') === 'auto' && gfx.q === undefined && q < 4) { const ms = gauge(), by = ms > 120 ? 4 : ms > 60 ? 2 : ms > 40 ? 1 : 0; if (by) await shift(q + by, true); else setQ(q, true); } // đo một lần rồi nhớ, lần mở sau vào thẳng mức đó
@@ -360,10 +364,14 @@ boot.open = true; bar(1); if (boot.want) enter();
 
 // ---------- Phần còn lại, làm dần ----------
 /** Vẽ nháp một cảnh vào đúng một điểm ảnh, để card nhận hình khối và ảnh từ bây giờ. Ngay sau đó khu vườn được vẽ đè lên. */
-function draft(k) { const [s, c] = scenes[k](); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.shadowMap.needsUpdate = true; renderer.render(s, c); renderer.setScissorTest(false); shadowDue = true; }
-function* finish(k) { yield; compile(k); for (const t0 = performance.now(); (linked() < 1 || pending()) && performance.now() - t0 < 12000;) yield true; if (!busy) draft(k); }
+function draft(k, shade) { const [s, c] = scenes[k](); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); if (shade) shadowDue = renderer.shadowMap.needsUpdate = true; renderer.render(s, c); renderer.setScissorTest(false); }
+/** Dựng chất liệu, chờ xong rồi vẽ nháp từng món một. Bé đang chờ màn này (busy) thì khỏi vẽ nháp, vào vẽ thật luôn. */
+function* finish(k) {
+  yield; compile(k); for (const t0 = performance.now(); (linked() < 1 || pending()) && performance.now() - t0 < 12000;) yield true;
+  const L = scenes[k]()[0].children.filter(o => o.visible && !o.isLight); for (const o of L) { if (busy) return; for (const x of L) x.visible = x === o; draft(k); for (const x of L) x.visible = true; yield; } if (!busy) draft(k, true);
+}
 const chore = (k, gen) => todo.push({ k, gen });
-chore('near', function* () { colony.detail(); yield; }());
+chore('near', colony.detail());
 chore('food', function* () { // chất liệu của mọi món ăn và thiên địch: có sẵn thì lần đầu thả xuống không bị khựng
   for (const f of FOODS) { const o = makeFood(f.id); renderer.compile(o, cam, world); freeFood(o); yield; }
   for (const f of FOES) { const o = new THREE.Group(); makeFoe(f.id, o, false); renderer.compile(o, cam, world); freeFood(o); yield; }

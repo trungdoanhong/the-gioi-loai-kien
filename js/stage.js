@@ -1,6 +1,6 @@
 // Sân khấu nhỏ cho học chữ và hát: vài chú kiến phóng to đứng trên bãi rêu, bảng chữ là thẻ HTML bám theo từng chú.
 import * as THREE from '../lib/three.module.min.js';
-import { AntCrew, newAnt, STRIDE, CASTE, merge, paint, ell } from './ant.js';
+import { AntCrew, crewParts, newAnt, STRIDE, CASTE, merge, paint, ell } from './ant.js';
 import { gardenBackdrop } from './world.js';
 import { tex, tri } from './tex.js';
 
@@ -19,7 +19,7 @@ export class Stage {
     for (let i = 0; i < 190; i++) { const x = (R() - .5) * 30, z = -2.8 - R() * 4, h = 1 + R() * 2.6, l = (R() - .5) * 1.6, b = new THREE.PlaneGeometry(1, 1, 2, 6), v = b.attributes.position; for (let k = 0; k < v.count; k++) { const t = v.getY(k) + .5; v.setXYZ(k, x + v.getX(k) * .26 * (1 - t * t) + l * t * t, t * h, z + Math.abs(v.getX(k)) * .1); } b.computeVertexNormals(); L.push(paint(b, [0x5f9e3c, 0x7db84a, 0x4b8a37][i % 3], (c, X, Y) => c.multiplyScalar(.55 + .5 * Y / h))); }
     const gm2 = new THREE.Mesh(merge(L), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .7 })); gm2.castShadow = gm2.receiveShadow = true; s.add(gm2); yield;
     const st = []; for (let i = 0; i < 320; i++) { const r = .02 + R() ** 3 * .16, x = (R() - .5) * 20; st.push(ell(x, r * .3, -2 + R() * 7, r * 1.3, r * .8, r, [0xc9bba6, 0xa39482, 0xe0d2bb, 0x6f5a48][i % 4], fine || r > .06 ? 7 : 5)); } const sm = new THREE.Mesh(merge(st), new THREE.MeshStandardMaterial({ vertexColors: true })); sm.castShadow = sm.receiveShadow = true; s.add(sm); yield;
-    this.crew = new AntCrew(s, 8, { seg: fine ? 22 : 16 });
+    const seg = fine ? 22 : 16; yield* crewParts(seg); this.crew = new AntCrew(s, 8, { seg });
   }
   /** Đưa n chú kiến ra sân: [{x, from, caste, dir}] */
   cast(list) { this.ants = list.map((o, i) => Object.assign(newAnt(i + 1, o.caste || 'worker', o.scale || 1.9), { x: o.from ?? o.x, tx: o.x, z: o.z || 0, dir: o.dir || 1, hop: 0, cheer: 0 })); }
