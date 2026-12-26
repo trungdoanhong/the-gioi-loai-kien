@@ -1,7 +1,9 @@
 // Kho giọng đọc: hai tệp mp3 lớn (tiếng Việt 10 MB, tiếng Anh 5,5 MB), mỗi tệp gồm hàng trăm đoạn nối đuôi nhau.
 // Bé vào chơi không phải chờ hai tệp này. Cần đoạn nào thì xin máy chủ riêng đoạn đó, vài chục KB; cả tệp thì để lúc máy rảnh mới lấy.
-const file = l => `audio/voice-${l}.mp3`, packs = {}; // packs[tiếng]: size = độ dài thật, lead = số byte bị gắn thêm ở đầu tệp, u = phần đã về bộ nhớ, n = về được bao nhiêu byte
+const packs = {}; // packs[tiếng]: size = độ dài thật, lead = số byte bị gắn thêm ở đầu tệp, u = phần đã về bộ nhớ, n = về được bao nhiêu byte
 let index = null, plain = false; // plain: máy chủ chỉ biết trả cả tệp
+// Tên tệp nằm trong danh sách. Đổi giọng thì đặt tên mới và để tệp cũ lại trên web một thời gian: máy đang mở bản cũ vẫn xin được tệp cũ, không mất tiếng giữa chừng.
+const file = l => `audio/${index.files?.[l] || `voice-${l}.mp3`}`;
 
 export const clips = () => index?.clips || {};
 export const songWords = id => index?.songs[id] || [];

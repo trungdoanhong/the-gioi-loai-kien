@@ -31,7 +31,7 @@ const FILES = /*FILES*/{
  "js/data.js": ["923915a252",22],
  "js/foes.js": ["200864bb1b",33],
  "js/foods.js": ["e137d79b0e",22],
- "js/learn.js": ["f5872485da",33],
+ "js/learn.js": ["536a36bc07",33],
  "js/main.js": ["02d593c3ec",61],
  "js/pack.js": ["26e7c38bdf",6],
  "js/pwa.js": ["fe2408309a",7],
@@ -44,7 +44,7 @@ const FILES = /*FILES*/{
  "js/tale.js": ["57b00094ac",23],
  "js/tex.js": ["add03145fc",10],
  "js/vn.js": ["bc200c4732",4],
- "js/voices.js": ["4e9d7de418",4],
+ "js/voices.js": ["2299904d9c",5],
  "js/weather.js": ["a724422c66",49],
  "js/world.js": ["9310dd6353",22],
  "lib/three.core.min.js": ["61ba0df005",373],
@@ -62,8 +62,8 @@ const FILES = /*FILES*/{
  "audio/song_ants_vi.mp3": ["cee9621a6d",759],
  "audio/song_blend_vi.mp3": ["739843f027",759],
  "audio/voice-en.mp3": ["d8869600ab",5345],
- "audio/voice-index.json": ["0753769311",62],
- "audio/voice-vi.mp3": ["8b7a340e34",9768]
+ "audio/voice-index.json": ["f3ffcd5145",62],
+ "audio/voice-vi-2.mp3": ["ee3638d2b5",10321]
 }/*END*/;
 const CACHE = 'the-gioi-loai-kien', ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f][0]}`, size = list => list.reduce((n, f) => n + FILES[f][1], 0);
 // Lần đầu vào trang chỉ chờ phần đủ để vào khu vườn. Tranh, giọng đọc và bài hát (17 MB) tải tiếp phía sau, đứt giữa chừng thì lần mở sau tải nốt.
