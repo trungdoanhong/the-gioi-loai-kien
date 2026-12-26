@@ -73,5 +73,6 @@
 </div></dialog>
 <!-- Mạng yếu làm rớt một tệp mã thì cả app không chạy: tự mở lại trang, nhiều nhất năm lần -->
 <script type="module" src="js/main.js" onerror="let n = 9; try { n = +sessionStorage.again || 0; sessionStorage.again = n + 1; } catch {} document.querySelector('#load').textContent = n < 5 ? 'Mạng đang yếu, app sẽ tự thử lại' : 'Mạng đang yếu. Hãy mở lại app khi mạng tốt hơn.'; if (n < 5) setTimeout(() => location.reload(), 2000 + n * 2000)"></script>
+<script>/* Đếm lượt mở: chỉ báo tên trang, không cookie, không gửi thông tin về bé. Mỗi lần mở cửa sổ tính một lượt, mất mạng thì bỏ qua. */(()=>{try{const k='dem-luot-kien';if(location.hostname!=='trungdoanhong.github.io'||navigator.webdriver||sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');fetch('https://abacus.jasoncameron.dev/hit/goc-choi-cua-be-7k2m/kien',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true}).catch(()=>{try{sessionStorage.removeItem(k)}catch{}})}catch{}})()</script>
 </body>
 </html>
