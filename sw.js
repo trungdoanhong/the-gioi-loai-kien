@@ -1,6 +1,6 @@
 // Giữ toàn bộ app trong máy để chạy không cần mạng. Danh sách tệp do tools-sw.mjs ghi: [mã nội dung, số KB].
 const FILES = /*FILES*/{
- "index.html": ["2b8b9e6846",12],
+ "index.html": ["14b89bfb26",13],
  "manifest.webmanifest": ["c81922dbfd",1],
  "css/app.css": ["88794c49a2",29],
  "css/fonts.css": ["cf3f85631e",4],
