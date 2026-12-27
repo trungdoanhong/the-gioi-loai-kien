@@ -1,6 +1,6 @@
-// Kho giọng đọc: hai tệp mp3 lớn (tiếng Việt 10 MB, tiếng Anh 5,5 MB), mỗi tệp gồm hàng trăm đoạn nối đuôi nhau.
-// Bé vào chơi không phải chờ hai tệp này. Cần đoạn nào thì xin máy chủ riêng đoạn đó, vài chục KB, trượt thì tự xin lại.
-// Vào vườn rồi, app lấy dần cả hai tệp vào bộ nhớ theo từng mảnh. Từ lúc đó chạm là có tiếng: không cần mạng, không nhờ phần chạy nền, app nhận bản mới giữa chừng cũng không mất tiếng.
+// Kho giọng đọc: ba tệp mp3 lớn (tiếng Việt 10 MB, tiếng Anh 5,5 MB, các mảnh để nối tiếng ở màn Tự ghép 4 MB), mỗi tệp gồm hàng trăm đoạn nối đuôi nhau.
+// Bé vào chơi không phải chờ các tệp này. Cần đoạn nào thì xin máy chủ riêng đoạn đó, vài chục KB, trượt thì tự xin lại.
+// Vào vườn rồi, app lấy dần các tệp ấy vào bộ nhớ theo từng mảnh. Từ lúc đó chạm là có tiếng: không cần mạng, không nhờ phần chạy nền, app nhận bản mới giữa chừng cũng không mất tiếng.
 const C = 262144, packs = {}; // C: cỡ một mảnh, phải bằng C trong sw.js. packs[tiếng]: size = độ dài thật, lead = số byte bị gắn thêm ở đầu tệp, got = các mảnh đã về, job = đang lấy cả tệp một lượt, n = lượt đó về được bao nhiêu byte
 let index = null, plain = false, filling = null; // plain: máy chủ chỉ biết trả cả tệp
 // Tên tệp nằm trong danh sách. Đổi giọng thì đặt tên mới và để tệp cũ lại trên web một thời gian: máy đang mở bản cũ vẫn xin được tệp cũ, không mất tiếng giữa chừng.
@@ -36,7 +36,7 @@ async function pull(l, p) {
 }
 /** Lấy cả tệp một lượt, dành cho máy chủ không biết trả từng đoạn. Phần nào về tới thì dùng được ngay phần đó. */
 const whole = l => { const p = packs[l]; return p.job ||= pull(l, p).catch(e => { p.job = null; p.n = 0; wake(p); throw e; }); };
-/** Lấy cả hai tệp vào bộ nhớ, ba mảnh một lúc. Đứt mạng thì nghỉ rồi xin lại đúng mảnh đang dở, thưa dần. */
+/** Lấy các tệp giọng vào bộ nhớ, ba mảnh một lúc. Đứt mạng thì nghỉ rồi xin lại đúng mảnh đang dở, thưa dần. */
 export const fillVoices = () => filling ||= (async () => {
   const todo = Object.entries(packs).flatMap(([l, p]) => Array.from({ length: Math.ceil(p.size / C) }, (_, i) => [l, p, i]));
   const run = async () => { for (let t; t = todo.shift();) { const [l, p, i] = t; for (let k = 0; !p.got[i] && k < 60; k++) { if (k) await nap(Math.min(30000, 700 * 1.6 ** k)); try { if (plain) await whole(l); else { const b = await part(l, p, i * C, Math.min(C, p.size - i * C), 40000); if (b) p.got[i] = new Uint8Array(b); } } catch { /* lượt sau xin lại */ } } } };

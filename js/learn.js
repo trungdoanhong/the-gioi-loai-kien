@@ -120,7 +120,11 @@ export function makeLearn(app) { // app: {stage, langs(), box(), earn(kind,id), 
     const tapped = new Set(); let joined = false;
     const ts = parts.map((p, i) => { const t = tile(stage.ants[i], p[0], p[2], () => { if (joined) return sayWord(); flash(t.b); stage.ants[i].hop = 1; tapped.add(i); A.say(p[1]).then(ok => { if (ok && live(my) && !joined && !build && tapped.size === n) join(); }); }); return t; });
     const tt = tn ? tile(stage.ants[n], '\u25CC' + tn.mark, 'tone', () => { flash(tt.b); if (!joined) A.say('t_' + tn.id); }, 'thanh ' + tn.name) : null; if (tt) { tt.b.style.setProperty('--tone', tn.color); tt.up = 1; }
-    const has = id => !!A.clips()[id], spell = () => A.say([...parts.map(p => p[1]), ...(tn ? ['t_' + tn.id] : [])], { gap: 40 }), sayWord = () => { if (has(wv)) return A.say(wv); A.hush(); return tts(made.text) || spell(); }; // máy cũng không có giọng tiếng Việt thì đánh vần lại, không để im
+    const has = id => !!A.clips()[id], spell = () => A.say([...parts.map(p => p[1]), ...(tn ? ['t_' + tn.id] : [])], { gap: 40 });
+    // Tiếng nào cô thu liền thì đọc bản đó, tiếng khác thì nối từ các mảnh cô thu. Không nối được mới nhờ giọng của máy, máy cũng không có giọng tiếng Việt thì đánh vần lại, không để im.
+    const voiced = async (text, t) => { const id = 'v_' + text; if (has(id)) return id; await A.openJoin(); const j = A.joinId(made.on, made.rime, t); return j && !await A.ready(j) ? null : j; }; // null: không có tiếng, '': tiếng không nên đọc
+    let ask = 0; const sayWord = async () => { const n = ++ask, id = made.bad ? '' : await voiced(made.text, tn0); if (n !== ask || !live(my)) return false; if (id) return A.say(id); A.hush(); return id === null && tts(made.text) || spell(); };
+    if (build && !made.bad) { voiced(made.text, tn0); if (tn && !stopped(rime)) voiced(toneOf(made.text)[1], 'ngang'); } // chuẩn bị từ lúc bé vừa chọn, đánh vần xong là có tiếng ngay
     card.onclick = () => { flash(card); if (it) A.say([wv, 200, 'c_' + it.say]); else sayWord(); }; cn.onclick = e => { if (made.why && has('ru_' + made.why)) { e.stopPropagation(); A.say('ru_' + made.why); } };
     go.onclick = () => { A.sfx.tap(); join(); }; if (!app.told.join) { app.told.join = 1; A.say([500, 'vi_say_join']); }
     async function join() {
@@ -128,9 +132,9 @@ export function makeLearn(app) { // app: {stage, langs(), box(), earn(kind,id), 
       if (made.bad) { A.sfx.no(); ts.forEach(t => flash(t.b, 'no')); if (tt) flash(tt.b, 'no'); cw.textContent = 'Không ghép được'; cn.textContent = made.why === 'stop' ? rule('stop').show : 'Sau qu không có vần bắt đầu bằng o, ô, u, ư.'; card.classList.remove('hide'); if (made.why === 'stop') A.say('ru_stop'); return; }
       joined = true; go.classList.add('dim'); const w = ts.map(t => t.b.offsetWidth * stage.wpp), total = w.reduce((s, x) => s + x, 0); let x = -total / 2 - (tn ? .5 : 0); ts.forEach((t, i) => { const a = t.ant; a.tx = x + w[i] / 2 - .25 * a.dir; x += w[i]; });
       let k = 0; if (!await A.say([350, ...parts.map(p => p[1])], { gap: 40, onStart: () => { flash(ts[k++]?.b || ts[0].b); } }) || !live(my)) return;
-      A.sfx.join(); const flat = toneOf(made.text)[1], fv = 'v_' + flat; fuse(flat);
-      if (tn) { if (!await A.say([...(has(fv) && !stopped(rime) ? [fv, 120] : [200]), 't_' + tn.id], { onStart: id => { if (id[0] === 't') flash(tt.b); else flash(ts[0].b); } }) || !live(my)) return; tt.ant.tx = stage.ants[0].x + ts[0].b.offsetWidth * stage.wpp * .5 + .8; await new Promise(q => setTimeout(q, 420)); if (!live(my)) return; fuse(made.text); tt.b.classList.add('gone'); }
-      stage.ants.forEach(a => a.cheer = 2.2); if (build) cw.textContent = made.text; const nt = made.why && rule(made.why); cn.textContent = nt ? 'Nhớ nhé: ' + nt.show : build && !has(wv) ? 'Tiếng này chưa có giọng cô đọc mẫu.' : ''; card.classList.remove('hide'); flash(card); A.sfx.good(); app.earn(build ? 'build' : 'blend', 'vi' + made.text, !build);
+      A.sfx.join(); const flat = toneOf(made.text)[1]; fuse(flat);
+      if (tn) { const fv = stopped(rime) ? null : await voiced(flat, 'ngang'); if (!live(my) || !await A.say([...(fv ? [fv, 120] : [200]), 't_' + tn.id], { onStart: id => { if (id[0] === 't') flash(tt.b); else flash(ts[0].b); } }) || !live(my)) return; tt.ant.tx = stage.ants[0].x + ts[0].b.offsetWidth * stage.wpp * .5 + .8; await new Promise(q => setTimeout(q, 420)); if (!live(my)) return; fuse(made.text); tt.b.classList.add('gone'); }
+      stage.ants.forEach(a => a.cheer = 2.2); if (build) cw.textContent = made.text; const nt = made.why && rule(made.why); cn.textContent = nt ? 'Nhớ nhé: ' + nt.show : ''; card.classList.remove('hide'); flash(card); A.sfx.good(); app.earn(build ? 'build' : 'blend', 'vi' + made.text, !build);
       if (build) { sayWord(); return; }
       const ok = await A.say([80, wv, 300, 'c_' + it.say, 450, 'vi_say_repeat', 1500, wv], { onStart: id => { if (id === wv) { flash(ts[0].b); flash(card); } } }); if (ok && live(my)) nx.classList.add('beckon');
     }

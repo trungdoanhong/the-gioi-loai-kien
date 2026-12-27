@@ -1,7 +1,7 @@
 // Giữ toàn bộ app trong máy để chạy không cần mạng. Danh sách tệp do tools-sw.mjs ghi: [mã nội dung, số KB].
-// Hai tệp giọng đọc lớn có thêm số byte và mã của từng mảnh 256 KB: tải và cất theo mảnh, đứt mạng thì chỉ tải lại mảnh đang dở.
+// Các tệp giọng đọc lớn có thêm số byte và mã của từng mảnh 256 KB: tải và cất theo mảnh, đứt mạng thì chỉ tải lại mảnh đang dở.
 const FILES = /*FILES*/{
- "index.html": ["d79896932c",14],
+ "index.html": ["302eeab3a6",14],
  "manifest.webmanifest": ["c81922dbfd",1],
  "css/app.css": ["88794c49a2",29],
  "css/fonts.css": ["cf3f85631e",4],
@@ -27,12 +27,13 @@ const FILES = /*FILES*/{
  "img/words-5.webp": ["b496ab2609",267],
  "img/words-6.webp": ["dc22d488ad",276],
  "js/ant.js": ["66cd3ebf89",24],
- "js/audio.js": ["bf31210aab",9],
+ "js/audio.js": ["e1977d741f",10],
  "js/body.js": ["eaf1dbbe2b",3],
  "js/data.js": ["923915a252",22],
  "js/foes.js": ["200864bb1b",33],
  "js/foods.js": ["e137d79b0e",22],
- "js/learn.js": ["7c77718d4a",34],
+ "js/ghep.js": ["71c3d69b52",6],
+ "js/learn.js": ["72460313ca",35],
  "js/main.js": ["3fe2012570",61],
  "js/pack.js": ["26e7c38bdf",6],
  "js/pwa.js": ["417917ea46",7],
@@ -45,7 +46,7 @@ const FILES = /*FILES*/{
  "js/tale.js": ["57b00094ac",23],
  "js/tex.js": ["add03145fc",10],
  "js/vn.js": ["bc200c4732",4],
- "js/voices.js": ["c21d04a9d7",7],
+ "js/voices.js": ["e6f98d444e",7],
  "js/weather.js": ["a724422c66",49],
  "js/world.js": ["9310dd6353",22],
  "lib/three.core.min.js": ["61ba0df005",373],
@@ -63,14 +64,15 @@ const FILES = /*FILES*/{
  "audio/song_ants_vi.mp3": ["cee9621a6d",759],
  "audio/song_blend_vi.mp3": ["739843f027",759],
  "audio/voice-en.mp3": ["d8869600ab",5345,5472433,["a0a382ec80","46c0b09eca","9f1160823b","2127814fac","ef7b287ff1","2daafd2bfa","12a4db763b","6c236d2fab","efe0407182","5dedda419b","fbb58e1d63","9ffad09d3c","5dea3c2167","cd244b6c85","36a24a6ca6","aa0fe22dd8","5f3954ac11","8e65c33e67","4cb8bfe30a","2e3084e9d1","cb2503b39d"]],
- "audio/voice-index.json": ["f3ffcd5145",62],
+ "audio/voice-ghep-1.mp3": ["a28bed6114",4171,4270769,["9237f36fcf","d4fd279566","b167d7de83","59d72e0ff5","75ae31d29d","51a177d096","70371a9a76","e1bc5c2375","b4304e8e29","b3537da567","d0b7224b77","9526939100","2ff91ca8bf","6cd0b8ed2f","93116170fb","5a86de3e46","41cf51d9a5"]],
+ "audio/voice-index.json": ["04097d5b80",62],
  "audio/voice-vi-2.mp3": ["ee3638d2b5",10321,10568534,["b68f2ef66a","d6b50315e5","b2c338989e","7fda83338c","6b0b4d912a","b34bd1bab6","a58293cf24","88963d1cc5","a4eda49d50","af55804f1f","587fcd1143","10dd78438b","acd613be71","32a884fd02","bf05e53ef4","7d23bf9496","749ce8c072","6dff644f32","8c3ee5c6d7","5d8f7a9ee8","ea823dcbc7","5fff67df50","0197405c03","13ac8cd87a","0c44d0e53c","97484be051","9f078f69c5","669f00e71a","d60d16bc03","3d51f407c3","eb03ee9259","446f553dd5","d455de43bd","d49c2151a7","1f021b46cc","00e5949f5b","0740758ce7","11e183c39f","887f179adb","f0a6517f67","7b2e5f957d"]]
 }/*END*/;
 const CACHE = 'the-gioi-loai-kien', C = 262144, ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f][0]}`; // C phải bằng C trong js/voices.js
 const VOICE = /^audio\/voice-[^/]*\.mp3$/, name = url => decodeURIComponent(url.slice(ROOT.length).replace(/[?#].*$/, '')) || 'index.html';
 /** Những món phải cất cho một tệp: cả tệp là một món, tệp giọng đọc thì mỗi mảnh là một món. */
 const bits = f => { const [h, kb, n, list] = FILES[f]; return list ? list.map((h, i) => ({ f, i, h, url: `${key(f)}&p=${i}`, kb: Math.min(C, n - i * C) / 1024 })) : [{ f, h, url: key(f), kb }]; }, size = list => list.reduce((n, b) => n + b.kb, 0);
-// Lần đầu vào trang chỉ chờ phần đủ để vào khu vườn. Tranh, giọng đọc và bài hát (17 MB) tải tiếp phía sau, đứt giữa chừng thì lần mở sau tải nốt.
+// Lần đầu vào trang chỉ chờ phần đủ để vào khu vườn. Tranh, giọng đọc và bài hát (25 MB) tải tiếp phía sau, đứt giữa chừng thì lần mở sau tải nốt.
 const later = f => /^img\/words/.test(f) ? 1 : VOICE.test(f) ? 2 : /^audio\/.*mp3$/.test(f) ? 3 : 0;
 const ALL = Object.keys(FILES).sort((a, b) => later(a) - later(b)), CORE = ALL.filter(f => !later(f));
 
@@ -97,7 +99,7 @@ const busy = new Map(), take = (cache, b) => { if (!busy.has(b.url)) busy.set(b.
 /** Tải những tệp trong danh sách mà máy chưa có, ba món một lúc. */
 async function pull(list) {
   const cache = await caches.open(CACHE), all = ALL.flatMap(bits), of = size(all), look = async () => new Set((await cache.keys()).map(r => r.url)); let have = await look(), at = 0;
-  for (const f of list) if (FILES[f][3] && have.has(key(f)) && bits(f).some(b => !have.has(b.url))) { await cut(cache, f, await (await cache.match(key(f))).arrayBuffer()); have = await look(); } // bản trước cất cả tệp làm một: cắt ra dùng lại, khỏi tải lại 15 MB
+  for (const f of list) if (FILES[f][3] && have.has(key(f)) && bits(f).some(b => !have.has(b.url))) { await cut(cache, f, await (await cache.match(key(f))).arrayBuffer()); have = await look(); } // bản trước cất cả tệp làm một: cắt ra dùng lại, khỏi tải lại
   const need = list.flatMap(bits).filter(b => !have.has(b.url)); let n = size(all.filter(b => have.has(b.url)));
   const run = async () => { while (at < need.length) { const b = need[at++]; await take(cache, b); n += b.kb; tell({ t: 'got', n, of }); } };
   await Promise.all([run(), run(), run()]);

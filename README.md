@@ -37,7 +37,8 @@ App viết bằng JavaScript thuần, không cần bước đóng gói. Sau mỗ
 | `js/sim.js` | hành vi của đàn kiến |
 | `js/world.js` | bể kiến và tổ |
 | `js/main.js` | mở app theo từng bước, đổi màn, máy quay, mức hình |
-| `js/voices.js` | lấy từng câu trong tệp giọng đọc, rồi giữ dần cả hai tệp trong bộ nhớ |
+| `js/voices.js` | lấy từng câu trong tệp giọng đọc, rồi giữ dần các tệp ấy trong bộ nhớ |
+| `js/ghep.js` | nối phụ âm với vần thành tiếng bằng giọng cô, cho màn Tự ghép |
 | `js/pwa.js`, `sw.js` | cài lên máy, giữ app trong máy để chạy không cần mạng, nhận bản mới |
 | `js/tex.js`, `js/pack.js` | ảnh chụp dán lên đất, kính, thức ăn (`tex/*-s.webp` là bản nhỏ cho điện thoại) |
 | `js/shots.js` | ảnh nhỏ trong khay và trong danh sách loài |

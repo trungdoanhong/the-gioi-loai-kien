@@ -1,22 +1,33 @@
 // Giọng đọc (thu sẵn), bài hát, và tiếng động tổng hợp.
 import { clips, clipBytes } from './voices.js';
+import { pieces, weld } from './ghep.js';
 let ctx, master, token = 0, now = null, queue = [], running = false, songEl = null;
 const raw = new Map(), cache = new Map(); // raw: đoạn đã tải mà chưa giải nén; cache: đoạn đã giải nén, sẵn sàng phát
 export const sound = { on: true };
 export { clips, songWords, openVoices, fillVoices, voiceFiles } from './voices.js';
+export { openJoin, joinId } from './ghep.js';
 
 export function unlock() {
   if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); master = ctx.createGain(); master.connect(ctx.destination); }
   if (ctx.state !== 'running') ctx.resume();
 }
+const made = id => id[0] === '='; // tiếng nối từ hai mảnh, xem ghep.js
 /** Tải sẵn vài đoạn sắp đọc tới. Gọi được cả khi bé chưa chạm vào màn hình (lúc đó trình duyệt chưa cho phát tiếng). */
-export function fetchSoon(ids) { for (const id of ids) if (clips()[id] && !raw.has(id) && !cache.has(id)) { const p = clipBytes(id).catch(() => null); raw.set(id, p); p.then(b => b || raw.delete(id)); } }
+export function fetchSoon(ids) { for (const id of ids.flatMap(q => made(q) ? Object.values(pieces(q)) : q)) if (clips()[id] && !raw.has(id) && !cache.has(id)) { const p = clipBytes(id).catch(() => null); raw.set(id, p); p.then(b => b || raw.delete(id)); } }
 function decode(id) {
-  if (!clips()[id] || !ctx) return Promise.resolve(null); if (cache.has(id)) return cache.get(id);
-  const open = async () => { const b = await raw.get(id) || await clipBytes(id); raw.delete(id); return b && new Promise((ok, no) => { ctx.decodeAudioData(b, ok, no)?.catch?.(no); }); };
+  if (!clips()[id] && !made(id) || !ctx) return Promise.resolve(null); if (cache.has(id)) return cache.get(id);
+  const open = made(id) ? () => join(id) : async () => { const b = await raw.get(id) || await clipBytes(id); raw.delete(id); return b && new Promise((ok, no) => { ctx.decodeAudioData(b, ok, no)?.catch?.(no); }); };
   const p = open().catch(open).catch(() => null); // máy yếu có lúc giải nén trượt: thử thêm một lần
   cache.set(id, p); p.then(b => { if (!b && cache.get(id) === p) cache.delete(id); }); if (cache.size > 90) cache.delete(cache.keys().next().value); return p;
 }
+/** Giải nén mp3 xong, mỗi trình duyệt chừa ở đầu một khoảng trống khác nhau. Đo một lần bằng đoạn chỉ có một tiếng tách nằm đúng giây 0,1. */
+let gap = null; const late = () => gap ||= decode('tach').then(b => { if (!b) return gap = null; const d = b.getChannelData(0); let k = 0; for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[k])) k = i; return k / b.sampleRate - .1; });
+async function join(id) {
+  const c = pieces(id); if (!c.a) return decode(c.b); const [a, b, t] = await Promise.all([decode(c.a), decode(c.b), late()]); if (!a || !b || t === null) return null;
+  const y = weld(a.getChannelData(0), b.getChannelData(0), a.sampleRate, c, t), out = ctx.createBuffer(1, y.length, a.sampleRate); out.getChannelData(0).set(y); return out;
+}
+/** Chuẩn bị sẵn một đoạn. Trả về false nếu không có tiếng để phát. */
+export const ready = async id => !!await decode(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function playClip(id, my, opt = {}) {
   const b = await Promise.race([decode(id), wait(5000)]); if (my !== token) return false; // mạng quá chậm thì bỏ qua tiếng, không bắt bé chờ
