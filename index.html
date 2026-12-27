@@ -73,14 +73,19 @@
 </div></dialog>
 <!-- Mạng yếu làm rớt một tệp mã thì cả app không chạy: tự mở lại trang, nhiều nhất năm lần -->
 <script type="module" src="js/main.js" onerror="let n = 9; try { n = +sessionStorage.again || 0; sessionStorage.again = n + 1; } catch {} document.querySelector('#load').textContent = n < 5 ? 'Mạng đang yếu, app sẽ tự thử lại' : 'Mạng đang yếu. Hãy mở lại app khi mạng tốt hơn.'; if (n < 5) setTimeout(() => location.reload(), 2000 + n * 2000)"></script>
-<script>/* Đếm lượt mở, cộng dồn, không cookie, không nhận dạng ai: tên trang, đến từ đâu, loại máy, chơi quá 1, 5, 15 phút. Mỗi lần mở cửa sổ tính một lượt, mất mạng thì bỏ qua. */
+<script>/* Đếm lượt mở, cộng dồn, không cookie, không nhận dạng ai: tên trang, đến từ đâu, loại máy, tỉnh (ước đoán theo địa chỉ mạng, hỏi ipwho.is, chỉ đếm tên tỉnh), chơi quá 1, 5, 15 phút. Mỗi lần mở cửa sổ tính một lượt, mất mạng thì bỏ qua. */
 (()=>{try{const p='kien',k='dem-luot-'+p,S=sessionStorage,U=navigator.userAgent;if(location.hostname!=='trungdoanhong.github.io'||navigator.webdriver)return;
 const hit=x=>fetch('https://abacus.jasoncameron.dev/hit/goc-choi-cua-be-7k2m/'+x,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true});
 if(!S.getItem(k)){S.setItem(k,'1');hit(p).catch(()=>{try{S.removeItem(k)}catch{}});
 let h='';try{h=new URL(document.referrer).hostname}catch{}if(h===location.hostname)h='';
 const n=h==='project.imiu.info'?'hub':/instagram/i.test(h+U)?'ig':/facebook|FBAN|FBAV|messenger/i.test(h+U)||/[?&]fbclid=/.test(location.search)?'fb':/zalo/i.test(h+U)?'zalo':/tiktok|musical_ly|bytedance/i.test(h+U)?'tiktok':/(^|\.)(google|bing|coccoc|duckduckgo|yahoo)\./.test(h)?'tim':h?'khac':matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone?'cai':'thang';
 const m=/iPad|Tablet/i.test(U)||/Macintosh/.test(U)&&navigator.maxTouchPoints>1||/Android/.test(U)&&!/Mobile/.test(U)?'bang':/Mobi|iPhone|Android/i.test(U)?'thoai':'tinh';
-hit('nguon-'+p+'-'+n).catch(()=>{});hit('may-'+p+'-'+m).catch(()=>{})}
+hit('nguon-'+p+'-'+n).catch(()=>{});hit('may-'+p+'-'+m).catch(()=>{});
+/* tỉnh cũ đổi sang tỉnh sau sáp nhập 2025; nn = nước ngoài, kr = không rõ */
+const O={'03':'07','06':'02',53:'69',70:'68',14:'68',54:'56',20:'66',63:'18',67:'18',61:'HP',24:'25',27:'DN',28:'29',31:'30',36:'34',72:'35',40:'35',32:'33',43:'SG',57:'SG',58:'39',41:'37',50:'49',51:'49',46:'45',52:'CT',73:'CT',55:'59',47:'44'};
+const L='HN HP DN SG CT 26 04 71 01 05 09 13 21 22 23 07 02 69 68 56 66 18 25 29 30 34 35 33 39 37 49 45 59 44'.split(' '),g='tinh-'+(p==='trang-chung'?'hub':'app')+'-',z=S.getItem('dem-tinh');
+if(z)hit(g+z).catch(()=>{});else{const A=new AbortController();setTimeout(()=>A.abort(),8000);
+fetch('https://ipwho.is/?fields=success,country_code,region_code',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:A.signal}).then(r=>r.json()).then(d=>{if(!d.success||!d.country_code)return'kr';if(d.country_code!=='VN')return'nn';const c=O[d.region_code]||d.region_code;return L.includes(c)?c:'kr'}).catch(()=>'kr').then(c=>{if(c!=='kr')try{S.setItem('dem-tinh',c)}catch{}hit(g+c).catch(()=>{})})}}
 if(p!=='trang-chung'){const q='choi-'+p;let s=+S.getItem(q)||0;const t=setInterval(()=>{if(document.visibilityState!=='visible')return;s+=10;try{S.setItem(q,s)}catch{}if(s===60||s===300||s===900)hit(q+'-'+s/60).catch(()=>{});if(s>=900)clearInterval(t)},10000);if(s>=900)clearInterval(t)}}catch{}})()</script>
 </body>
 </html>
