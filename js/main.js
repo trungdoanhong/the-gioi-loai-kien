@@ -382,5 +382,5 @@ chore('food', function* () { // chất liệu của mọi món ăn và thiên đ
 chore('stage', function* () { yield* stage.build(env, fine); yield* finish('stage'); }());
 chore('lab', function* () { yield* buildLab(); yield* finish('lab'); }());
 chore('sky', function* () { for (const o of [...wx.root.children]) { renderer.compile(o, cam, world); yield; } while (linked() < 1) yield true; if (wx.idle()) wx.ready = true; }());
-keep(); kept.then(all => { if (all) return; A.fillVoices().catch(() => 0); for (let i = 1; i < 7; i++) new Image().src = `img/words-${i}.webp`; }); // máy không giữ hộ được thì trang tự tải trước
+voices.then(() => keep(A.voiceFiles())); kept.then(all => { voices.then(A.fillVoices); if (!all) for (let i = 1; i < 7; i++) new Image().src = `img/words-${i}.webp`; }); // giọng đọc luôn nằm sẵn trong bộ nhớ; tranh thì trang chỉ tự tải khi máy không giữ hộ được
 void DOOR; void WALL; void TANK; void ground; void FACTOR; void STRIDE;

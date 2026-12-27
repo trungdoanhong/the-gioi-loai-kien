@@ -97,10 +97,13 @@ export function makeLearn(app) { // app: {stage, langs(), box(), earn(kind,id), 
   const LV = { a: 'l_a', e: 'l_e', 'ê': 'l_ee', i: 'l_i', o: 'l_o', 'ô': 'l_oo', 'ơ': 'l_ow', u: 'l_u', 'ư': 'l_uw' }, riV = q => LV[q] || 'rm_' + q;
   const noteOf = (on, q, t) => on === 'k' ? 'k' : on === 'gh' ? 'gh' : on === 'ngh' ? 'ngh' : on === 'qu' ? 'q' : on === 'gi' && q[0] === 'i' ? 'gi' : /^(yê|iê)/.test(q) ? 'ye' : /^(ia|ua|ưa)$/.test(q) ? 'doi' : stopped(q) ? 'stop' : t !== 'ngang' && /^[aăâeêioôơuưy]{2}/.test(q) ? 'dau' : null;
   const rule = id => RULES.find(x => x.id === id);
-  function tts(text) { try { const s = window.speechSynthesis, v = s?.getVoices().find(v => /^vi/i.test(v.lang)); if (!v) return false; const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = .8; s.cancel(); if (A.sound.on) s.speak(u); return true; } catch { return false; } }
+  // Tiếng bé tự ghép mà cô chưa thu thì nhờ giọng tiếng Việt có sẵn của máy. Lần hỏi đầu nhiều trình duyệt trả về danh sách rỗng, nên hỏi trước từ lúc mở app.
+  const synth = window.speechSynthesis, viet = () => { try { return synth?.getVoices().find(v => /^vi/i.test(v.lang)); } catch { return null; } }; viet();
+  let woke = false; const wake = () => { if (woke || !viet()) return; woke = true; try { const u = new SpeechSynthesisUtterance(''); u.volume = 0; synth.speak(u); } catch { /* máy không cho */ } }; // iPhone, iPad chỉ cho máy đọc khi đã được gọi một lần ngay lúc bé chạm
+  function tts(text) { const v = viet(); if (!v) return false; try { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = .8; synth.cancel(); if (A.sound.on) synth.speak(u); return true; } catch { return false; } }
   function blendVi() {
     clear(); const my = alive, scr = $('#screen'), head = el('div', 'head'); scr.append(head); subLang(head, () => 'vi', k => { blLang = k; blend(); });
-    const seg = el('div', 'seg small'); for (const [k, n] of [['learn', 'Học vần'], ['build', 'Tự ghép'], ['rules', 'Luật viết']]) { const b = el('button', vb.mode === k ? 'on' : '', n); b.onclick = () => { A.sfx.tap(); vb.mode = k; blendVi(); }; seg.append(b); } head.append(seg);
+    const seg = el('div', 'seg small'); for (const [k, n] of [['learn', 'Học vần'], ['build', 'Tự ghép'], ['rules', 'Luật viết']]) { const b = el('button', vb.mode === k ? 'on' : '', n); b.onclick = () => { A.sfx.tap(); if (k === 'build') wake(); vb.mode = k; blendVi(); }; seg.append(b); } head.append(seg);
     if (vb.mode === 'rules') return rulesView(scr);
     const strip = (items, cur, pick, key, label) => { const s = el('div', 'strip wide'); s.setAttribute('aria-label', label); items.forEach(([t, v, done]) => { const b = el('button', (v === cur ? 'on' : '') + (done ? ' done' : ''), t); b.onclick = () => { A.sfx.tap(); for (const k in vb.sc) vb.sc[k] = scr.querySelector(`[data-k=${k}]`)?.scrollLeft || 0; pick(v); blendVi(); }; s.append(b); }); s.dataset.k = key; requestAnimationFrame(() => { const on = s.querySelector('.on'); s.scrollLeft = vb.sc[key] ?? 0; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - s.clientWidth / 2 + on.offsetWidth / 2; vb.sc[key] = s.scrollLeft; }); return s; };
     const seenAll = L => L.every(x => app.state.seen['blend:vi' + x.w]);
@@ -117,7 +120,7 @@ export function makeLearn(app) { // app: {stage, langs(), box(), earn(kind,id), 
     const tapped = new Set(); let joined = false;
     const ts = parts.map((p, i) => { const t = tile(stage.ants[i], p[0], p[2], () => { if (joined) return sayWord(); flash(t.b); stage.ants[i].hop = 1; tapped.add(i); A.say(p[1]).then(ok => { if (ok && live(my) && !joined && !build && tapped.size === n) join(); }); }); return t; });
     const tt = tn ? tile(stage.ants[n], '\u25CC' + tn.mark, 'tone', () => { flash(tt.b); if (!joined) A.say('t_' + tn.id); }, 'thanh ' + tn.name) : null; if (tt) { tt.b.style.setProperty('--tone', tn.color); tt.up = 1; }
-    const has = id => !!A.clips()[id], sayWord = () => has(wv) ? A.say(wv) : (A.hush(), tts(made.text));
+    const has = id => !!A.clips()[id], spell = () => A.say([...parts.map(p => p[1]), ...(tn ? ['t_' + tn.id] : [])], { gap: 40 }), sayWord = () => { if (has(wv)) return A.say(wv); A.hush(); return tts(made.text) || spell(); }; // máy cũng không có giọng tiếng Việt thì đánh vần lại, không để im
     card.onclick = () => { flash(card); if (it) A.say([wv, 200, 'c_' + it.say]); else sayWord(); }; cn.onclick = e => { if (made.why && has('ru_' + made.why)) { e.stopPropagation(); A.say('ru_' + made.why); } };
     go.onclick = () => { A.sfx.tap(); join(); }; if (!app.told.join) { app.told.join = 1; A.say([500, 'vi_say_join']); }
     async function join() {

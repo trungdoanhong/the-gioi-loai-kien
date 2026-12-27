@@ -7,5 +7,7 @@ const page = readFileSync('index.html', 'utf8'); writeFileSync('index.html', pag
 // Tệp giọng đọc cũ còn để lại cho máy đang mở bản cũ thì không ghi vào danh sách: chỉ lấy những tệp mà voice-index.json gọi tên.
 const voice = Object.values(JSON.parse(readFileSync('audio/voice-index.json', 'utf8')).files);
 const dirs = ['css', 'fonts', 'icons', 'img', 'js', 'lib', 'tex', 'audio'], list = ['index.html', 'manifest.webmanifest', ...dirs.flatMap(d => readdirSync(d).filter(f => !/\.txt$/.test(f) && (!/^voice-.*mp3$/.test(f) || voice.includes(f))).sort().map(f => `${d}/${f}`))];
-const files = Object.fromEntries(list.map(f => { const b = readFileSync(f); return [f, [createHash('sha256').update(b).digest('hex').slice(0, 10), Math.ceil(b.length / 1024)]]; }));
+// Tệp giọng đọc thì ghi thêm số byte và mã của từng mảnh 256 KB, để máy tải và cất theo mảnh. C phải bằng C trong sw.js và js/voices.js.
+const C = 262144, code = b => createHash('sha256').update(b).digest('hex').slice(0, 10), split = b => Array.from({ length: Math.ceil(b.length / C) }, (_, i) => code(b.subarray(i * C, (i + 1) * C)));
+const files = Object.fromEntries(list.map(f => { const b = readFileSync(f), v = voice.includes(f.slice(6)) && f.startsWith('audio/'); return [f, [code(b), Math.ceil(b.length / 1024), ...(v ? [b.length, split(b)] : [])]]; }));
 const s = readFileSync('sw.js', 'utf8'); writeFileSync('sw.js', s.replace(/\/\*FILES\*\/[\s\S]*?\/\*END\*\//, () => `/*FILES*/{\n${list.map(f => ` ${JSON.stringify(f)}: ${JSON.stringify(files[f])}`).join(',\n')}\n}/*END*/`)); console.log(list.length, 'tệp');

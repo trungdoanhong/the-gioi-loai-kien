@@ -25,6 +25,8 @@ App viết bằng JavaScript thuần, không cần bước đóng gói. Sau mỗ
 
 Đổi hình của món ăn, thiên địch hay loài kiến thì chụp lại bảng ảnh nhỏ: mở `tools-shots.html` trên máy tính, tải ảnh về rồi chép đè lên `img/shots.webp`.
 
+Đổi giọng đọc thì lưu thành tệp tên mới (ví dụ `audio/voice-vi-3.mp3`), ghi tên đó vào mục `files` trong `audio/voice-index.json`, và để tệp cũ lại trên web khoảng một tuần. Nhờ vậy máy đang mở bản cũ không bị mất tiếng giữa chừng.
+
 | Tệp | Nội dung |
 | --- | --- |
 | `js/data.js`, `js/rimes.js` | chữ, vần, truyện, bài hát, món ăn |
@@ -35,7 +37,8 @@ App viết bằng JavaScript thuần, không cần bước đóng gói. Sau mỗ
 | `js/sim.js` | hành vi của đàn kiến |
 | `js/world.js` | bể kiến và tổ |
 | `js/main.js` | mở app theo từng bước, đổi màn, máy quay, mức hình |
-| `js/voices.js` | lấy từng câu trong tệp giọng đọc, tệp lớn tải dần phía sau |
+| `js/voices.js` | lấy từng câu trong tệp giọng đọc, rồi giữ dần cả hai tệp trong bộ nhớ |
+| `js/pwa.js`, `sw.js` | cài lên máy, giữ app trong máy để chạy không cần mạng, nhận bản mới |
 | `js/tex.js`, `js/pack.js` | ảnh chụp dán lên đất, kính, thức ăn (`tex/*-s.webp` là bản nhỏ cho điện thoại) |
 | `js/shots.js` | ảnh nhỏ trong khay và trong danh sách loài |
 | `js/learn.js` | các màn học |

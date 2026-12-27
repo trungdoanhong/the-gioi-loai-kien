@@ -3,7 +3,7 @@ import { clips, clipBytes } from './voices.js';
 let ctx, master, token = 0, now = null, queue = [], running = false, songEl = null;
 const raw = new Map(), cache = new Map(); // raw: đoạn đã tải mà chưa giải nén; cache: đoạn đã giải nén, sẵn sàng phát
 export const sound = { on: true };
-export { clips, songWords, openVoices, fillVoices } from './voices.js';
+export { clips, songWords, openVoices, fillVoices, voiceFiles } from './voices.js';
 
 export function unlock() {
   if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); master = ctx.createGain(); master.connect(ctx.destination); }
@@ -13,7 +13,8 @@ export function unlock() {
 export function fetchSoon(ids) { for (const id of ids) if (clips()[id] && !raw.has(id) && !cache.has(id)) { const p = clipBytes(id).catch(() => null); raw.set(id, p); p.then(b => b || raw.delete(id)); } }
 function decode(id) {
   if (!clips()[id] || !ctx) return Promise.resolve(null); if (cache.has(id)) return cache.get(id);
-  const p = (async () => { try { const b = await (raw.get(id) || clipBytes(id)); raw.delete(id); return b && await new Promise((ok, no) => { ctx.decodeAudioData(b, ok, no)?.catch?.(no); }); } catch { return null; } })();
+  const open = async () => { const b = await raw.get(id) || await clipBytes(id); raw.delete(id); return b && new Promise((ok, no) => { ctx.decodeAudioData(b, ok, no)?.catch?.(no); }); };
+  const p = open().catch(open).catch(() => null); // máy yếu có lúc giải nén trượt: thử thêm một lần
   cache.set(id, p); p.then(b => { if (!b && cache.get(id) === p) cache.delete(id); }); if (cache.size > 90) cache.delete(cache.keys().next().value); return p;
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));

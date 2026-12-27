@@ -38,8 +38,8 @@ sw?.addEventListener('message', e => {
 });
 if (fresh.had) go();
 /** Gọi khi khu vườn đã hiện ra. Lần đầu vào trang thì từ lúc này mới bắt đầu cài phần chạy không cần mạng, để không giành mạng với chính trang. Các lần sau thì xem còn thiếu tệp nào thì tải nốt. */
-export function keep() {
-  if (!sw) return; go(); const ask = () => sw.ready.then(r => r.active?.postMessage({ t: 'rest' })).catch(() => 0); ask(); sw.addEventListener('controllerchange', ask); navigator.storage?.persist?.().catch(() => 0);
+export function keep(use) { // use: những tệp giọng đọc mà trang này đang dùng, để bản mới không dọn mất
+  if (!sw) return; go(); const ask = () => sw.ready.then(r => r.active?.postMessage({ t: 'rest', use })).catch(() => 0); ask(); sw.addEventListener('controllerchange', ask); navigator.storage?.persist?.().catch(() => 0); setTimeout(() => heard || settle(false), 25000); // phần chạy nền không lên tiếng thì trang tự lo
   const t = setInterval(() => { if (ready) clearInterval(t); else if (!document.hidden && Date.now() - heard > 45000) ask(); }, 60000); // trình duyệt có thể cho phần chạy nền nghỉ giữa chừng: im lâu thì nhờ tải tiếp
 }
 addEventListener('beforeinstallprompt', e => { if (!sw) return; e.preventDefault(); ask = e; draw(); }); addEventListener('appinstalled', () => { ask = null; draw(); });
