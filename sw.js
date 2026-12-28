@@ -64,8 +64,8 @@ const FILES = /*FILES*/{
  "audio/song_ants_vi.mp3": ["cee9621a6d",759],
  "audio/song_blend_vi.mp3": ["739843f027",759],
  "audio/voice-en.mp3": ["d8869600ab",5345,5472433,["a0a382ec80","46c0b09eca","9f1160823b","2127814fac","ef7b287ff1","2daafd2bfa","12a4db763b","6c236d2fab","efe0407182","5dedda419b","fbb58e1d63","9ffad09d3c","5dea3c2167","cd244b6c85","36a24a6ca6","aa0fe22dd8","5f3954ac11","8e65c33e67","4cb8bfe30a","2e3084e9d1","cb2503b39d"]],
- "audio/voice-ghep-1.mp3": ["a28bed6114",4171,4270769,["9237f36fcf","d4fd279566","b167d7de83","59d72e0ff5","75ae31d29d","51a177d096","70371a9a76","e1bc5c2375","b4304e8e29","b3537da567","d0b7224b77","9526939100","2ff91ca8bf","6cd0b8ed2f","93116170fb","5a86de3e46","41cf51d9a5"]],
- "audio/voice-index.json": ["04097d5b80",62],
+ "audio/voice-ghep-2.mp3": ["d9ab45b86b",4227,4327511,["ee1596e15b","606ee8d9ee","f296afdd73","8566c6e3c3","330065d00b","f8a67257db","31925e2115","0e02237b2a","d63def7556","f0e2795309","f88d028823","9417afd298","291e294714","0527567bd0","7824eee6e3","4ef788351f","8ec41a1110"]],
+ "audio/voice-index.json": ["596668f5e4",62],
  "audio/voice-vi-2.mp3": ["ee3638d2b5",10321,10568534,["b68f2ef66a","d6b50315e5","b2c338989e","7fda83338c","6b0b4d912a","b34bd1bab6","a58293cf24","88963d1cc5","a4eda49d50","af55804f1f","587fcd1143","10dd78438b","acd613be71","32a884fd02","bf05e53ef4","7d23bf9496","749ce8c072","6dff644f32","8c3ee5c6d7","5d8f7a9ee8","ea823dcbc7","5fff67df50","0197405c03","13ac8cd87a","0c44d0e53c","97484be051","9f078f69c5","669f00e71a","d60d16bc03","3d51f407c3","eb03ee9259","446f553dd5","d455de43bd","d49c2151a7","1f021b46cc","00e5949f5b","0740758ce7","11e183c39f","887f179adb","f0a6517f67","7b2e5f957d"]]
 }/*END*/;
 const CACHE = 'the-gioi-loai-kien', C = 262144, ROOT = new URL('./', self.location).href, key = f => `${ROOT}${f}?h=${FILES[f][0]}`; // C phải bằng C trong js/voices.js
