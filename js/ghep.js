@@ -38,7 +38,7 @@ export function weld(a, b, sr, { p, q, f, level }, late) {
   const A = low(a, i - W, 2 * W), B = low(b, j - W - far, 2 * W + 2 * far); let best = -2, move = 0;
   for (let d = 0; d <= 2 * far; d += 2) { let s = 0, e = 1e-9; for (let k = 0; k < 2 * W; k++) { s += A[k] * B[d + k]; e += B[d + k] ** 2; } s /= Math.sqrt(e); if (s > best) { best = s; move = d - far; } }
   j += move; const from = Math.round((late - .012) * sr), n = i - W - from, y = new Float32Array(n + b.length - j + W);
-  for (let k = 0; k < n; k++) y[k] = (a[from + k] || 0) * gain; for (let k = 0; k < 2 * W; k++) { const m = Math.sin(k / (2 * W - 1) * Math.PI / 2) ** 2; y[n + k] = a[i - W + k] * gain * (1 - m) + b[j - W + k] * m; }
+  for (let k = 0; k < n; k++) y[k] = (a[from + k] || 0) * gain; for (let k = 0; k < 2 * W; k++) { const m = Math.sin(k / (2 * W - 1) * Math.PI / 2) ** 2; y[n + k] = (a[i - W + k] || 0) * gain * (1 - m) + (b[j - W + k] || 0) * m; }
   y.set(b.subarray(j + W), n + 2 * W);
   // Tiếng nào cũng to như nhau, bằng các tiếng cô thu liền: chỉnh theo độ to trung bình của phần có tiếng, đỉnh sóng không quá .95.
   const S = Math.round(.01 * sr), box = []; for (let k = 0; k + S <= y.length; k += S) { let s = 0; for (let m = k; m < k + S; m++) s += y[m] ** 2; box.push(s / S); }

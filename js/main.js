@@ -27,8 +27,8 @@ const nap = ms => new Promise(r => { if (ms) { setTimeout(r, ms); return; } cons
 /** Làm một việc dài theo từng bước, cứ khoảng 12 phần nghìn giây thì nghỉ một nhịp. */
 async function spread(gen) { let t = performance.now(), r; while (!(r = gen.next()).done) if (performance.now() - t > 12) { await nap(); t = performance.now(); } await nap(); return r.value; }
 const saved = store.load();
-const state = { lang: saved.lang || 'both', sound: saved.sound !== false, seen: saved.seen || {}, seeds: saved.seeds || 0, colony: saved.colony || {}, savedAt: saved.savedAt || 0 };
-A.sound.on = state.sound;
+const state = { lang: saved.lang || 'both', sound: true, seen: saved.seen || {}, seeds: saved.seeds || 0, colony: saved.colony || {}, savedAt: saved.savedAt || 0 };
+// Tắt tiếng chỉ có hiệu lực tới khi đóng app. Bé hay chạm nhầm nút này, nên lần mở sau phải có tiếng lại.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, langs = () => state.lang === 'both' ? ['vi', 'en'] : [state.lang];
 /** Cô giáo chào. Bé chạm sớm thì chào ngay trong lúc chờ. */
 const hello = () => { if (boot.hi) return; boot.hi = true; A.say(langs().flatMap(l => [`${l}_say_welcome`, 150])); };
@@ -198,9 +198,9 @@ function seen(kind, id) { const k = kind + ':' + id, n = !state.seen[k]; state.s
 const COLORS = [0xfaf6e8, 0xf6c22d, 0xe9cf96, 0xe8413e, 0x8cc152, 0xf58d6a];
 function earn(kind, id, prize) { const first = seen(kind, id); if (!prize && !first) return; state.seeds++; colony.gain(COLORS[state.seeds % 6], state.seeds % 2 ? 'sweet' : 'protein'); const s = $('#seeds'); $('#seedn').textContent = state.seeds; s.classList.remove('hot'); void s.offsetWidth; s.classList.add('hot'); A.sfx.seed(); persist(); }
 let pT; function persist() { clearTimeout(pT); pT = setTimeout(saveNow, 1500); }
-function saveNow() { if (!started) return; state.colony = colony.toSave(); store.save({ lang: state.lang, sound: state.sound, seen: state.seen, seeds: state.seeds, colony: state.colony }); }
+function saveNow() { if (!started) return; state.colony = colony.toSave(); store.save({ lang: state.lang, seen: state.seen, seeds: state.seeds, colony: state.colony }); }
 setInterval(() => started && !document.hidden && saveNow(), 30000); addEventListener('pagehide', saveNow);
-document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) { saveNow(); A.suspend(); } else if (started) A.resume(); });
+document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) { saveNow(); A.suspend(); } else A.resume(); });
 
 // ---------- Khay thức ăn ----------
 const note = makeNote({ langs: app.langs, resized: () => started && aim() });
@@ -310,10 +310,20 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && follow) $('#unfollo
 // ---------- Thanh trên ----------
 function lang(l) { state.lang = l; for (const b of $('#lang').children) { b.classList.toggle('on', b.dataset.l === l); b.setAttribute('aria-pressed', b.dataset.l === l); } document.documentElement.lang = l === 'en' ? 'en' : 'vi'; for (const b of $('#nav').children) b.lastElementChild.textContent = l === 'en' ? b.dataset.en : b.dataset.vi; $('#nav [data-m=tone]').hidden = l === 'en'; $('#unfollow span').textContent = L2('Về sân kiến', 'Back'); }
 for (const b of $('#lang').children) b.onclick = () => { A.unlock(); A.sfx.tap(); lang(b.dataset.l); app.told = {}; tray(); castes(); if (started) { const id = sky.id; go(mode === 'tone' && state.lang === 'en' ? 'blend' : mode); if (id) sky.play(id); persist(); } };
-function soundBtn() { $('#sound').innerHTML = ico(state.sound ? 'ear' : 'mute'); $('#sound').setAttribute('aria-label', state.sound ? 'Tắt tiếng' : 'Bật tiếng'); }
-$('#sound').onclick = () => { state.sound = !state.sound; A.setSound(state.sound); soundBtn(); persist(); };
+const quiet = el('button', 'pill'); Object.assign(quiet, { type: 'button', id: 'muted', hidden: true, onclick: () => mute(false) }); $('#nav').before(quiet); let quietT; // dòng nhắc là tiếng đang tắt
+function soundBtn() { const b = $('#sound'), yes = state.sound; b.innerHTML = ico(yes ? 'ear' : 'mute'); b.classList.toggle('off', !yes); b.setAttribute('aria-label', yes ? 'Tắt tiếng' : 'Bật tiếng'); if (yes) quiet.hidden = true; }
+function mute(off) { state.sound = !off; A.setSound(!off); soundBtn(); if (off) A.sound.hint(); else A.sfx.good(); }
+A.sound.hint = () => { quiet.innerHTML = ico('mute') + `<span>${L2('Đang tắt tiếng, chạm để bật', 'Sound is off, tap to turn on')}</span>`; quiet.hidden = false; clearTimeout(quietT); quietT = setTimeout(() => { quiet.hidden = true; }, 5000); };
+$('#sound').onclick = () => mute(state.sound);
+/** Góc bố mẹ: tiếng đang thế nào. tried: vừa bấm Thử tiếng xong. */
+function soundUI(tried) {
+  const n = A.tally.cut, web = A.ios ? 'Safari' : 'Chrome', inApp = /FBAN|FBAV|Zalo|Instagram|Line\/|musical_ly|Bytedance/i.test(navigator.userAgent); $('#loa').textContent = !state.sound ? 'Tiếng đang tắt bằng nút loa ở góc trên. Chạm Thử tiếng để bật lại.' : started && A.asleep() ? 'Điện thoại đang giữ loa, thường là do có cuộc gọi hoặc app khác đang phát tiếng. Xong việc đó, chạm Thử tiếng.' : (tried ? 'Bố mẹ nghe thấy tiếng chuông và lời chào là được. Nếu không nghe: tăng âm lượng, ngắt tai nghe hoặc loa Bluetooth, rồi thử lại.' : 'Nếu không nghe tiếng, chạm Thử tiếng.') + (n ? ` Từ lúc mở app, máy đã ngắt tiếng ${n} lần và app đã tự bật lại.` : '') + (inApp ? ` App đang mở bên trong một app khác, như Facebook. Hay mất tiếng thì mở lại bằng ${web}.` : '');
+}
 for (const b of $('#nav').children) { const p = ['apple', 'nest', 'rain', 'ant', 'teacher', 'sing'].indexOf(b.dataset.p); if (p >= 0) { const i = el('span', 'pic nv'); i.style.backgroundPosition = p * 20 + '% 0'; b.prepend(i); } b.onclick = () => { A.unlock(); A.sfx.tap(); go(b.dataset.m); }; }
-pwa($('#report'), () => !started && !boot.want && !dlg.open, () => { boot.fresh = true; btn.disabled = true; bar(); }); const dlg = $('#parents'); $('#adult').onclick = () => { report(); gfxUI(); dlg.showModal(); };
+pwa($('#report'), () => !started && !boot.want && !dlg.open, () => { boot.fresh = true; btn.disabled = true; bar(); });
+$('#report').insertAdjacentHTML('beforebegin', '<h3>Âm thanh</h3><p id="loa" role="status"></p><button type="button" id="try" class="plain">Thử tiếng</button><h3>Con đã học</h3>');
+$('#try').onclick = async () => { if (!state.sound) mute(false); A.unlock(true); await A.awake(2500); A.sfx.good(); A.say([700, ...langs().map(l => `${l}_say_welcome`)]); await nap(900); soundUI(true); };
+const dlg = $('#parents'); $('#adult').onclick = () => { report(); soundUI(); gfxUI(); dlg.showModal(); };
 function gfxUI() { const m = gfx.m || 'auto'; for (const b of $('#gfx').children) { const on = b.dataset.g === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } $('#gfxnote').textContent = m === 'auto' ? `App tự chọn mức hình theo sức máy, hiện ở mức ${5 - q} trên 4. Nếu vẫn thấy giật, hãy chọn Nhẹ nhất.` : m === 'best' ? 'Hình nét nhất, hợp với máy mạnh. Nếu thấy giật, hãy chọn Tự động.' : 'Hình mờ hơn và không có bóng đổ, đổi lại chạy mượt trên máy yếu.'; }
 for (const b of $('#gfx').children) b.onclick = () => { A.sfx.tap(); gfx.m = b.dataset.g; Object.assign(gov, { n: 0, sum: 0, slow: 0, skip: 60, ref: null, off: false, good: 0, probe: -1 }); shift(gfx.m === 'best' ? 0 : gfx.m === 'fast' ? 4 : Math.max(1, gfx.q ?? 1), true); gfxUI(); }; $('#close').onclick = () => dlg.close(); dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 function report() {
@@ -321,7 +331,7 @@ function report() {
   $('#report').textContent = ''; for (const [t, a, b] of rows) { const r = el('div', 'row'); const s = el('span'); s.textContent = t; const m = el('span', 'meter'); m.style.setProperty('--p', Math.min(100, a / b * 100) + '%'); const c = el('b'); c.textContent = `${a}/${b}`; r.append(s, m, c); $('#report').append(r); }
   $('#colony').textContent = `Đàn có ${colony.ants.length} con kiến, trong đó có ${colony.soldiers()} kiến lính, ${colony.brood.length} em bé kiến, đã nở thêm ${colony.born} con.`; $('#reset').textContent = 'Nuôi đàn kiến mới'; $('#reset').dataset.sure = '';
 }
-$('#reset').onclick = () => { const b = $('#reset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Chạm lần nữa để thay đàn mới'; return; } state.colony = {}; started = false; store.save({ lang: state.lang, sound: state.sound, seen: state.seen, seeds: state.seeds, colony: {} }); setTimeout(() => location.reload(), 900); };
+$('#reset').onclick = () => { const b = $('#reset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Chạm lần nữa để thay đàn mới'; return; } state.colony = {}; started = false; store.save({ lang: state.lang, seen: state.seen, seeds: state.seeds, colony: {} }); setTimeout(() => location.reload(), 900); };
 
 // ---------- Vòng lặp ----------
 let last = 0, fno = 0;

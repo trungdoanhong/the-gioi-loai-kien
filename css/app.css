@@ -31,6 +31,10 @@ body:not(.in) #bar{visibility:hidden}
 .round:active,.pill:active,.food:active,#nav button:active,.book:active{transform:translateY(3px);box-shadow:none}
 .pill{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px 0 14px;border-radius:26px;background:var(--paper);box-shadow:0 4px 0 var(--edge);white-space:nowrap}.pill i{display:contents}.pill.dim{opacity:.55}
 
+/* đang tắt tiếng: nút loa đổi màu, và mỗi lần bé chạm món có tiếng thì hiện dòng nhắc */
+.round.off{background:var(--chili);color:#fff;box-shadow:0 3px 0 #9c2415}
+#muted{position:fixed;right:calc(12px + var(--sr));top:calc(66px + var(--st));z-index:7;background:var(--chili);color:#fff;box-shadow:0 4px 0 #9c2415;animation:pop .4s}
+
 /* chọn màn */
 #nav{position:fixed;left:calc(10px + var(--sl));top:calc(66px + var(--st));bottom:calc(10px + var(--sb));width:88px;display:flex;flex-direction:column;gap:7px;z-index:4}
 #nav button{flex:1 1 0;max-height:96px;min-height:0;border-radius:20px;background:var(--paper);box-shadow:0 4px 0 var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;line-height:1.1;overflow:hidden}
@@ -92,7 +96,7 @@ dialog{border:0;padding:0;border-radius:26px;max-width:min(680px,94vw);max-heigh
 .inner{padding:22px 26px 26px;position:relative}.inner h2{font:800 32px/1.1 var(--ui);margin:4px 60px 16px 0}.inner h3{font:700 21px/1.2 var(--ui);margin:22px 0 6px}.inner p{margin:6px 0}.inner ul{margin:0;padding-left:1.2em}
 #gfx{display:inline-flex;margin-top:4px}
 #gfx button{font:700 17px/1 var(--ui)}
-#gfxnote{color:#6b5744;font-size:16px}.inner li{margin:5px 0}#close{position:sticky;float:right;top:14px;background:#f4e6d4}
+#gfxnote,#loa{color:#6b5744;font-size:16px}#try{margin-top:4px}.inner li{margin:5px 0}#close{position:sticky;float:right;top:14px;background:#f4e6d4}
 #report .row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 54px;gap:12px;align-items:center;padding:4px 0}#report .row b{text-align:right}.meter{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--leaf) var(--p),#ece0cf var(--p))}
 .plain{margin-top:18px;min-height:48px;padding:0 18px;border-radius:14px;background:#f4e6d4;font:700 17px/1 var(--ui)}
 

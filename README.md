@@ -37,6 +37,7 @@ App viết bằng JavaScript thuần, không cần bước đóng gói. Sau mỗ
 | `js/sim.js` | hành vi của đàn kiến |
 | `js/world.js` | bể kiến và tổ |
 | `js/main.js` | mở app theo từng bước, đổi màn, máy quay, mức hình |
+| `js/loa.js` | bộ phát tiếng: điện thoại ngắt tiếng của trang thì tự bật lại, bật không được thì thay bộ mới |
 | `js/voices.js` | lấy từng câu trong tệp giọng đọc, rồi giữ dần các tệp ấy trong bộ nhớ |
 | `js/ghep.js` | nối phụ âm với vần thành tiếng bằng giọng cô, cho màn Tự ghép |
 | `js/pwa.js`, `sw.js` | cài lên máy, giữ app trong máy để chạy không cần mạng, nhận bản mới |
