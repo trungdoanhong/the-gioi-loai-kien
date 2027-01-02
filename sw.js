@@ -3,7 +3,7 @@
 const FILES = /*FILES*/{
  "index.html": ["5b5e824385",17],
  "manifest.webmanifest": ["c81922dbfd",1],
- "css/app.css": ["8fab57fe10",30],
+ "css/app.css": ["4055743fbb",32],
  "css/fonts.css": ["cf3f85631e",4],
  "fonts/andika-latin-400-normal.woff2": ["dd6bb7266c",19],
  "fonts/andika-latin-700-normal.woff2": ["61c90acb5f",20],
@@ -35,7 +35,7 @@ const FILES = /*FILES*/{
  "js/ghep.js": ["2aa20f3569",6],
  "js/learn.js": ["72460313ca",35],
  "js/loa.js": ["8cb7027132",8],
- "js/main.js": ["69b9f293a4",63],
+ "js/main.js": ["21a89bc3a6",63],
  "js/pack.js": ["26e7c38bdf",6],
  "js/pwa.js": ["417917ea46",7],
  "js/rimes.js": ["28e9091b7e",11],
